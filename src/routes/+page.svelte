@@ -1,65 +1,75 @@
-<script>
-    // Simple data for demonstration
-    let deviceStatus = 'Online';
-    let temperature = 24.5;
-    let humidity = 48;
-    let memoryUsage = 32;
-  </script>
-  
-  <svelte:head>
-    <title>Home - ESP32 Dashboard</title>
-  </svelte:head>
-  
-  <div class="row mb-4">
-    <div class="col-12">
-      <div class="card">
-        <div class="card-header">
-          <h2>ESP32 Dashboard</h2>
-        </div>
-        <div class="card-body">
-          <h5 class="card-title">Welcome to your ESP32 Dashboard</h5>
-          <p class="card-text">This is a simple dashboard for monitoring and controlling your ESP32 device.</p>
-          <div class="alert alert-info">
-            System Status: <strong>{deviceStatus}</strong>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-  
-  <div class="row">
-    <div class="col-md-6 mb-4">
-      <div class="card h-100">
-        <div class="card-header">Device Metrics</div>
-        <div class="card-body">
-          <ul class="list-group">
-            <li class="list-group-item d-flex justify-content-between align-items-center">
-              Temperature
-              <span class="badge bg-primary rounded-pill">{temperature}°C</span>
-            </li>
-            <li class="list-group-item d-flex justify-content-between align-items-center">
-              Humidity
-              <span class="badge bg-primary rounded-pill">{humidity}%</span>
-            </li>
-            <li class="list-group-item d-flex justify-content-between align-items-center">
-              Memory Usage
-              <span class="badge bg-success rounded-pill">{memoryUsage}%</span>
-            </li>
-          </ul>
-        </div>
-      </div>
-    </div>
-    
-    <div class="col-md-6 mb-4">
-      <div class="card h-100">
-        <div class="card-header">Quick Actions</div>
-        <div class="card-body">
-          <div class="d-grid gap-2">
-            <button class="btn btn-primary">Refresh Data</button>
-            <button class="btn btn-success">Toggle LED</button>
-            <button class="btn btn-warning">Restart Device</button>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
+<!-- src/routes/+page.svelte -->
+<script lang="ts">
+	import { error as apiError } from '$lib/api/store';
+	import { rebootAndWaitForReconnection } from '$lib/api/connection';
+
+	// Import components
+	import Alert from '$lib/components/Alert.svelte';
+	import DeviceInfo from '$lib/components/DeviceInfo.svelte';
+	import FirmwareUpdate from '$lib/components/FirmwareUpdate.svelte';
+
+	// Local state for UI
+	let errorMessage = '';
+	let successMessage = '';
+	let waitingForReboot = false;
+
+	// Handle API errors
+	$: if ($apiError && !errorMessage) {
+		errorMessage = $apiError;
+	}
+
+	// Function to reboot device
+	async function handleReboot() {
+		if (confirm('Are you sure you want to reboot the device?')) {
+			waitingForReboot = true;
+			errorMessage = '';
+			successMessage = 'Initiating device reboot...';
+
+			try {
+				const success = await rebootAndWaitForReconnection(
+					12, // More attempts
+					2000, // 2 second between attempts
+					(attempt, max) => {
+						console.log(`Reconnection attempt ${attempt}/${max}...`);
+					}
+				);
+
+				if (success) {
+					successMessage = 'Device rebooted successfully!';
+				} else {
+					errorMessage =
+						'Failed to reconnect after reboot. The device may still be rebooting. Please refresh the page in a few moments.';
+				}
+			} catch (err: any) {
+				errorMessage = `Reboot error: ${err.message}`;
+			} finally {
+				waitingForReboot = false;
+			}
+		}
+	}
+</script>
+
+<svelte:head>
+	<title>Home - CT-PX2-E Encoder</title>
+</svelte:head>
+
+<!-- Alert messages -->
+{#if errorMessage}
+	<Alert type="danger" message={errorMessage} on:dismiss={() => (errorMessage = '')} />
+{/if}
+
+{#if successMessage}
+	<Alert type="success" message={successMessage} on:dismiss={() => (successMessage = '')} />
+{/if}
+
+<!-- Device Information Component -->
+<DeviceInfo {waitingForReboot} onReboot={handleReboot} />
+
+<!-- Firmware Update Component -->
+<FirmwareUpdate
+	{waitingForReboot}
+	onRebootStart={() => (waitingForReboot = true)}
+	onRebootComplete={() => (waitingForReboot = false)}
+	onError={(message) => (errorMessage = message)}
+	onSuccess={(message) => (successMessage = message)}
+/>
