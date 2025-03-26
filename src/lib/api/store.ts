@@ -7,7 +7,6 @@ import type { AppSettings, ProductionSettings } from './types';
 // Create writable stores for our data
 export const appSettings = writable<AppSettings | null>(null);
 export const productionSettings = writable<ProductionSettings | null>(null);
-export const firmwareVersion = writable<string>('Loading...');
 
 // Create error status store
 export const error = writable<string | null>(null);
@@ -36,9 +35,9 @@ async function safeApiCall<T>(
   isUpdating.set(true); // Set isUpdating to true when the API call starts
   error.set(null);
 
-  if (DEBUG_API) {
-    console.log(`🔄 Starting: ${operationName}`);
-  }
+  // if (DEBUG_API) {
+  //   console.log(`🔄 Starting: ${operationName}`);
+  // }
 
   try {
     const result = await apiCall();
@@ -54,9 +53,9 @@ async function safeApiCall<T>(
   } finally {
     isUpdating.set(false); // Set isUpdating to false when the API call completes
 
-    if (DEBUG_API) {
-      console.log(`✅ Completed: ${operationName}`);
-    }
+    // if (DEBUG_API) {
+    //   console.log(`✅ Completed: ${operationName}`);
+    // }
   }
 }
 
@@ -98,7 +97,7 @@ function deepMerge<T extends object>(target: T, source: Partial<T>): T {
  * Fetch application settings from the backend
  */
 async function fetchAppSettings(): Promise<void> {
-  console.log('Function: fetchAppSettings, Method: GET');
+  // console.log('Function: fetchAppSettings, Method: GET');
   const result = await safeApiCall<any>(
     () => api.getAppSettings(),
     'Failed to fetch application settings',
@@ -139,16 +138,15 @@ async function fetchAppSettings(): Promise<void> {
       }
     };
 
-    // Ensure ptc_sel is always assigned a valid ProtocolSelection object
-    if (!transformedResult.ptc_sel) {
-      transformedResult.ptc_sel = {
-        input: [],
-        output: [],
-        io_func: []
-      };
-    }
+    // show transformedResult in console
+    if (DEBUG_API)
+      console.log('Transformed Result:', transformedResult);
 
     appSettings.set(transformedResult);
+
+    //show appSettings in console
+    if (DEBUG_API)
+      printStoreValue(appSettings);
   }
 }
 
@@ -156,58 +154,39 @@ async function fetchAppSettings(): Promise<void> {
  * Fetch production settings from the backend
  */
 async function fetchProductionSettings(): Promise<void> {
-  console.log('Function: fetchProductionSettings, Method: GET');
-  const result = await safeApiCall<any>(
+  // console.log('Function: fetchProductionSettings, Method: GET');
+  const prod_result = await safeApiCall<any>(
     () => api.getProductionSettings(),
     'Failed to fetch production settings',
     'Fetch Production Settings'
   );
 
-  if (result !== null) {
-    console.log('Content Received:', result);
-    const transformedResult: ProductionSettings = {
-      SN: result.sn || '',
-      MAC_ETH: result.eth_mac || '',
-      MAC_WIFI: result.wifi_mac || '',
-      FV: '' // Empty since FV is handled by a separate API call
-    };
-
-    productionSettings.set(transformedResult);
-  }
-}
-
-/**
- * Fetch firmware version from the backend
- */
-async function fetchFirmwareVersion(): Promise<void> {
-  console.log('Function: fetchFirmwareVersion, Method: GET');
-  const result = await safeApiCall<any>(
+  const fv_result = await safeApiCall<any>(
     () => api.getFirmwareVersion(),
     'Failed to fetch firmware version',
     'Fetch Firmware Version'
   );
 
-  if (result !== null) {
-    console.log('Content Received:', result);
-    let versionString = 'Unknown';
+  if (prod_result !== null && fv_result !== null) {
+    console.log('Content Received:', prod_result, fv_result);
 
-    if (typeof result === 'string') {
-      versionString = result;
-    } else if (result && typeof result === 'object') {
-      if (result.fv) {
-        versionString = result.fv;
-      } else {
-        try {
-          versionString = JSON.stringify(result);
-        } catch (e) {
-          console.error('Error stringifying firmware version:', e);
-        }
-      }
-    }
+    const transformedResult: ProductionSettings = {
+      SN: prod_result.sn || '',
+      MAC_ETH: prod_result.eth_mac || '',
+      MAC_WIFI: prod_result.wifi_mac || '',
+      FV: fv_result.fv || '',
+    };
 
-    firmwareVersion.set(versionString);
-  } else {
-    firmwareVersion.set('Unknown');
+    // show transformedResult in console
+    if (DEBUG_API)
+      console.log('Transformed Result:', transformedResult);
+
+    productionSettings.set(transformedResult);
+
+    //show productionSettings in console
+    if (DEBUG_API)
+      printStoreValue(productionSettings);
+
   }
 }
 
@@ -216,13 +195,8 @@ async function fetchFirmwareVersion(): Promise<void> {
  */
 export async function postAppSettings(updatedFields: Partial<AppSettings>): Promise<boolean> {
   console.log('Function: postAppSettings, Method: PUT');
-  let currentSettings: AppSettings | null = null;
-  appSettings.subscribe((value) => (currentSettings = value))();
-
-  if (!currentSettings) {
-    console.error('❌ Cannot update app settings: No settings available in the store');
-    return false;
-  }
+  // use getStoreValue to get the current value of appSettings
+  let currentSettings = getStoreValue(appSettings);
 
   // Merge updated fields into current settings using deepMerge
   const mergedSettings = deepMerge(currentSettings, updatedFields);
@@ -248,7 +222,7 @@ export async function postAppSettings(updatedFields: Partial<AppSettings>): Prom
  * Update production settings on the backend
  */
 export async function postProductionSettings(updatedFields: Partial<ProductionSettings>): Promise<boolean> {
-  console.log('Function: postProductionSettings, Method: PUT');
+  // console.log('Function: postProductionSettings, Method: PUT');
   let currentSettings: ProductionSettings | null = null;
   productionSettings.subscribe((value) => (currentSettings = value))();
 
@@ -343,15 +317,14 @@ export async function fetchSettings(): Promise<boolean> {
   isUpdating.set(true); // Replace loading.set(true)
   error.set(null);
 
-  if (DEBUG_API) {
-    console.log('🔄 Starting: Fetch All Settings');
-  }
+  // if (DEBUG_API) {
+  //   console.log('🔄 Starting: Fetch All Settings');
+  // }
 
   try {
     const results = await Promise.allSettled([
       fetchAppSettings(),
       fetchProductionSettings(),
-      fetchFirmwareVersion()
     ]);
 
     console.log('Content Received:', results);
@@ -375,9 +348,10 @@ export async function fetchSettings(): Promise<boolean> {
 
       // Log the current state of stores
       console.group('📊 Current Store State');
-      console.log('App Settings:', JSON.stringify(appSettings, null, 2));
-      console.log('Production Settings:', JSON.stringify(productionSettings, null, 2));
-      console.log('Firmware Version:', firmwareVersion);
+      // use printStoreValue to show appSettings in console
+      printStoreValue(appSettings);
+      // use printStoreValue to show productionSettings in console
+      printStoreValue(productionSettings);
       console.groupEnd();
     }
 
@@ -410,3 +384,15 @@ export async function shutdownWiFi(): Promise<boolean> {
 
 // Re-export connectionStatus from connection.ts
 export { connectionStatus } from './connection';
+
+
+export function getStoreValue<T>(store: { subscribe: (callback: (value: T) => void) => () => void }): T {
+  let value: T;
+  const unsubscribe = store.subscribe((v) => (value = v));
+  unsubscribe();
+  return value!;
+}
+
+export function printStoreValue<T>(store: { subscribe: (callback: (value: T) => void) => () => void }): void {
+  console.log(getStoreValue(store));
+}

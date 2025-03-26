@@ -4,7 +4,6 @@
 	import Button from '$lib/components/Button.svelte';
 	import {
 		productionSettings,
-		firmwareVersion,
 		isUpdating,
 		appSettings,
 		connectionStatus,
@@ -31,8 +30,9 @@
 		localSN = $productionSettings.SN;
 		localMAC_ETH = $productionSettings.MAC_ETH;
 		localMAC_WIFI = $productionSettings.MAC_WIFI;
+		localFirmwareVersion = $productionSettings.FV;
 	}
-	$: localFirmwareVersion = $firmwareVersion;
+
 	$: localInputProtocol = $appSettings?.ptc_sel?.input?.[0] || '';
 
 	// Function to refresh device information

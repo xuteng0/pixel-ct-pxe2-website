@@ -1,77 +1,62 @@
 <!-- src/lib/components/FloorMapping.svelte -->
 <script lang="ts">
-	import {
-		appSettings,
-		postAppSettings,
-		connectionStatus,
-		isUpdating
-	} from '$lib/api/store';
-
-	import type { AppSettings, MappingSettings  } from '$lib/api/types';
-
-	// Props
-	export let onUpdateSuccess: (message: string) => void = () => {};
-	export let onUpdateError: (message: string) => void = () => {};
+	import { appSettings, postAppSettings, connectionStatus, isUpdating } from '$lib/api/store';
+	import { onMount } from 'svelte';
+	import type { AppSettings, MappingSettings } from '$lib/api/types';
 
 	// Local state
 	let floorInput = '';
 	let floorLabels: string[] = [];
 
-	// Bind floorLabels and floorInput to the store
-	$: if ($appSettings?.mappings?.floor_labels) {
-		floorLabels = $appSettings.mappings.floor_labels; // Directly bind to the store
-		floorInput = labelsToNotation(floorLabels);
-	}
+	// Initialize from store once on mount
+	onMount(() => {
+		if ($appSettings?.mappings?.floor_labels) {
+			floorLabels = [...$appSettings.mappings.floor_labels];
+			floorInput = labelsToNotation(floorLabels);
+		}
+	});
 
 	// Function to update settings
 	async function sendFloorMapping() {
-		console.log('Update button pressed for floor mappings');
+		console.info('Update button pressed for floor mappings');
 
 		try {
-			if (!$appSettings) {
-				throw new Error('Settings not loaded');
-			}
-
 			// Create updated settings object as Partial<AppSettings>
-			const updatedSettings: Partial<AppSettings> = { ...$appSettings };
-			if (!updatedSettings.mappings) {
-				updatedSettings.mappings = {} as Partial<MappingSettings>;
-			}
-			updatedSettings.mappings.floor_labels = floorLabels; // Pass directly
+			const updatedSettings: Partial<AppSettings> = {
+				mappings: {
+					floor_labels: floorLabels
+				} as Partial<MappingSettings>
+			};
 
-			console.log('Floor labels to be updated:', floorLabels);
+			console.info('Floor labels to be updated:', updatedSettings);
 
 			// Update settings via API
 			const result = await postAppSettings(updatedSettings);
 
 			if (result) {
-				console.log('Floor labels updated successfully');
-				onUpdateSuccess('Floor labels updated successfully');
+				console.info('Floor labels updated successfully');
 			} else {
-				console.log('Floor labels update failed');
-				onUpdateError('Failed to update floor labels');
+				console.warn('Floor labels update failed');
 			}
 		} catch (err: any) {
 			console.error('Error updating floor labels:', err);
-			onUpdateError(err.message || 'Failed to update floor labels');
 		}
 	}
 
 	// Function to generate floor labels from notation
-	function generateFloorLabels() {
+	function floorLabelExpand() {
 		try {
 			const newLabels = parseFloorNotation(floorInput);
 
 			if (newLabels.length > 128) {
-				onUpdateError(`Too many floor labels: ${newLabels.length}. Maximum is 128.`);
+				console.error(`Too many floor labels: ${newLabels.length}. Maximum is 128.`);
 				return;
 			}
 
-			console.log(`Generated ${newLabels.length} floor labels:`, newLabels);
-			floorLabels = newLabels;
+			console.info(`Generated ${newLabels.length} floor labels:`, newLabels);
+			floorLabels = [...newLabels];
 		} catch (error) {
 			console.error('Error parsing floor notation:', error);
-			onUpdateError(`Invalid floor notation: ${error.message}`);
 		}
 	}
 
@@ -231,90 +216,81 @@
 	<div class="card-body">
 		<h2 class="card-title">Floor Mapping</h2>
 
-		{#if isUpdating}
-			<div class="d-flex justify-content-center my-4">
-				<div class="spinner-border text-primary" role="status">
-					<span class="visually-hidden">Loading...</span>
-				</div>
-			</div>
-		{:else}
-			<form on:submit|preventDefault={sendFloorMapping}>
-				<fieldset disabled={isUpdating}>
-					<div class="mb-4 {isUpdating ? 'opacity-50' : ''}">
-						<div class="alert alert-info mb-3">
-							msgs
-							<div class="col-md-9">
-								<label for="floorInput" class="form-label"> Floor Labels Notation </label>
-								<input
-									type="text"
-									class="form-control"
-									id="floorInput"
-									bind:value={floorInput}
-									placeholder="B2-B1,L,G,1-10,PH"
-								/>
-							</div>
-							<div class="col-md-3">
-								<button
-									type="button"
-									class="btn btn-info w-100 text-white"
-									on:click={generateFloorLabels}
-									disabled={isUpdating}
-								>
-									Generate Labels
-								</button>
-							</div>
-						</div>
+		<form on:submit|preventDefault={sendFloorMapping}>
+			<fieldset disabled={$isUpdating}>
+				<div class="mb-4 {$isUpdating ? 'opacity-50' : ''}">
+					<div class="alert alert-info mb-3">
+						<ol class="mb-0">
+							<li>Enter floor labels in the format: "B2-B1,L,G,1-10"</li>
+							<li>Use hyphens (-) to define ranges (e.g., 1-10 or B1-B3)</li>
+							<li>Use commas (,) to separate individual floors or ranges</li>
+							<li>Click "Generate Labels" to create the floor mapping</li>
+						</ol>
+					</div>
 
-						<!-- Display floor labels in a grid -->
-						<div class="card mt-3">
-							<div class="card-header">
-								<div class="d-flex justify-content-between align-items-center">
-									<h5 class="mb-0">Floor Labels</h5>
-									<span class="badge bg-primary">
-										{$appSettings?.mappings?.floor_labels?.length || 0} floors
-									</span>
-								</div>
-							</div>
-							<div class="card-body p-2">
-								{#if !$appSettings?.mappings?.floor_labels?.length}
-									<p class="text-muted text-center">No floor labels defined</p>
-								{:else}
-									<div class="floor-container">
-										<div class="floor-grid">
-											{#each $appSettings.mappings.floor_labels as label, index}
-												<div class="floor-item">
-													<span class="floor-index">{index + 1}:</span>
-													<span class="floor-label">{label}</span>
-												</div>
-											{/each}
-										</div>
-									</div>
-								{/if}
-							</div>
+					<div class="row g-2 align-items-end">
+						<div class="col-8">
+							<label for="floorInput" class="form-label">Floor Labels Notation</label>
+							<input type="text" class="form-control" id="floorInput" bind:value={floorInput} />
+						</div>
+						<div class="col-4">
+							<button
+								type="button"
+								class="btn btn-info text-white w-100"
+								on:click={floorLabelExpand}
+							>
+								Generate Labels
+							</button>
 						</div>
 					</div>
-				</fieldset>
 
-				<!-- Update Button -->
-				<div class="d-grid gap-2 mt-4">
-					<button
-						type="submit"
-						class="btn btn-primary button-effect"
-						disabled={isUpdating ||
-							!$appSettings?.mappings?.floor_labels?.length ||
-							$connectionStatus !== 'connected'}
-					>
-						{#if isUpdating}
-							<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"
-							></span>
-							Updating...
-						{:else}
-							Save Floor Labels
-						{/if}
-					</button>
+					<!-- Display floor labels in a grid -->
+					<div class="card mt-3">
+						<div class="card-header">
+							<div class="d-flex justify-content-between align-items-center">
+								<h5 class="mb-0">Floor Labels</h5>
+								<span class="badge bg-primary">
+									{floorLabels.length} floors
+								</span>
+							</div>
+						</div>
+						<div class="card-body p-2">
+							{#if !floorLabels.length}
+								<p class="text-muted text-center">No floor labels defined</p>
+							{:else}
+								<div class="floor-container">
+									<div class="floor-grid">
+										{#each floorLabels as label, index}
+											<div class="floor-item">
+												<span class="floor-index">{index + 1}:</span>
+												<span class="floor-label">{label}</span>
+											</div>
+										{/each}
+									</div>
+								</div>
+							{/if}
+						</div>
+					</div>
 				</div>
-			</form>
-		{/if}
+			</fieldset>
+
+			<!-- Update Button -->
+			<div class="d-grid gap-2 mt-4">
+				<button
+					type="submit"
+					class="btn btn-primary button-effect"
+					disabled={$isUpdating || !floorLabels.length || $connectionStatus !== 'connected'}
+				>
+					{#if $isUpdating}
+						<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"
+						></span>
+						Updating...
+					{:else}
+						Save Floor Labels
+					{/if}
+				</button>
+			</div>
+		</form>
 	</div>
 </section>
 

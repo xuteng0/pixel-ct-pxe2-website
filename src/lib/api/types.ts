@@ -50,7 +50,7 @@ export interface ProductionSettings {
     SN: string;           // Serial Number
     MAC_ETH: string;      // Ethernet MAC Address
     MAC_WIFI: string;     // WiFi MAC Address
-    FV?: string;          // Firmware Version
+    FV: string;           // Firmware Version
 }
 
 /**

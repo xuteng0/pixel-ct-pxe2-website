@@ -5,8 +5,6 @@
 	import WifiConfig from './WifiConfig.svelte';
 
 	// Props
-	export let onUpdateSuccess: (message: string) => void = () => {};
-	export let onUpdateError: (message: string) => void = () => {};
 
 	$: updating = $isUpdating; // Subscribe to the global isUpdating store
 

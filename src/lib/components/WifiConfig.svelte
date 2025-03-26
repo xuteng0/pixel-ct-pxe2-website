@@ -78,7 +78,7 @@
 				id="wifiIp"
 				bind:value={wifi_ip}
 				placeholder="10.100.1.151"
-				disabled={updating}
+				disabled
 			/>
 		</div>
 

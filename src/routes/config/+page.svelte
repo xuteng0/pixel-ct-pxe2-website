@@ -1,91 +1,40 @@
-<!-- src/routes/config/+page.svelte -->
 <script lang="ts">
-	import { onMount, onDestroy } from 'svelte';
-	import { error as apiError } from '$lib/api/store';
-	import {
-		connectionStatus,
-		checkConnection,
-		startConnectionMonitoring
-	} from '$lib/api/connection';
-
-	// Import components
+	import { onMount } from 'svelte';
+	import { connectionStatus } from '$lib/api/store';
 	import Alert from '$lib/components/Alert.svelte';
-	import NetworkConfig from '$lib/components/NetworkConfig.svelte';
 	import FloorMapping from '$lib/components/FloorMapping.svelte';
 	import MessageMapping from '$lib/components/MessageMapping.svelte';
+	import NetworkConfig from '$lib/components/NetworkConfig.svelte';
 
-	// Local state
 	let errorMessage = '';
 	let successMessage = '';
 
-	// Stop connection monitoring when component is destroyed
-	let stopConnectionMonitoring: (() => void) | null = null;
+	// References to child components
+	let floorMappingRef;
+	let messageMappingRef;
+	let networkConfigRef;
 
-	// Handle API errors
-	$: if ($apiError && !errorMessage) {
-		errorMessage = $apiError;
-	}
-
-	// Initialize component
-	onMount(() => {
-		// Initial connection check
-		checkConnection();
-
-		// Start periodic connection monitoring
-		stopConnectionMonitoring = startConnectionMonitoring();
-	});
-
-	// Clean up when component is destroyed
-	onDestroy(() => {
-		if (stopConnectionMonitoring) {
-			stopConnectionMonitoring();
+	// Function to trigger updates in child components
+	async function handleUpdateAllSettings() {
+		try {
+			await Promise.all([
+				floorMappingRef?.sendFloorMapping(),
+				messageMappingRef?.handleSubmit(),
+				networkConfigRef?.handleUpdateSettings()
+			]);
+			handleSuccess('All settings updated successfully');
+		} catch (err: any) {
+			handleError(err.message || 'Failed to update all settings');
 		}
-	});
-
-	// Handle success and error messages
-	function handleSuccess(message: string) {
-		successMessage = message;
-		errorMessage = '';
 	}
 
 	function handleError(message: string) {
 		errorMessage = message;
-		successMessage = '';
 	}
 
-	// Handle Message Mapping updates
-	function handleMessageMappingUpdate(event) {
-		const { messageArrays } = event.detail;
-		console.log('Message mapping updated:', JSON.stringify(messageArrays));
-
-		// Here you would typically send the data to your API
-		// For example:
-		// updateMessageMappings(messageArrays)
-		//   .then(() => handleSuccess('Message mappings updated successfully!'))
-		//   .catch(err => handleError('Failed to update message mappings: ' + err.message));
-
-		// For demo, we'll just show success
-		handleSuccess('Message mappings updated successfully!');
+	function handleSuccess(message: string) {
+		successMessage = message;
 	}
-
-	// Define elevator message types
-	const elevatorMessageTypes = [
-		'Seismic',
-		'Inspection',
-		'Emergency Power',
-		'Overload',
-		'Independent Service',
-		'Sabbath',
-		'Swing',
-		'Normal',
-		'Out of Service',
-		'Fire Phase 1',
-		'Fire Phase 2',
-		'Recall to Main Floor',
-		'Recall to Alternate Floor',
-		'EMS Phase 1',
-		'EMS Phase 2'
-	];
 </script>
 
 <svelte:head>
@@ -101,7 +50,7 @@
 	<Alert type="success" message={successMessage} on:dismiss={() => (successMessage = '')} />
 {/if}
 
-<!-- Connection Status Alert - we'll hide this in mock mode -->
+<!-- Connection Status Alert -->
 {#if $connectionStatus !== 'connected' && !import.meta.env.DEV}
 	<Alert
 		type="warning"
@@ -110,31 +59,18 @@
 	/>
 {/if}
 
-<!-- Floor Mapping Component -->
-<FloorMapping onUpdateSuccess={handleSuccess} onUpdateError={handleError} />
+<FloorMapping
+	bind:this={floorMappingRef}
+/>
 
-<!-- Message Mapping Component - using our new component -->
-<div class="mb-4">
-	<MessageMapping
-		messageTypes={elevatorMessageTypes}
-		initialRows={11}
-		maxRows={21}
-		title="Message Type Mapping"
-		subtitle="Configure elevator message types"
-		infoText="Select message types to map to specific functions. Each message type can only be used once."
-		on:update={handleMessageMappingUpdate}
-	/>
-</div>
+<MessageMapping
+	bind:this={messageMappingRef}
+	initialRows={11}
+	maxRows={21}
+	title="Message Type Mapping"
+	infoText="Select message types to map to specific functions. Each message type can only be used once."
+/>
 
-<!-- Network Configuration Component -->
-<NetworkConfig onUpdateSuccess={handleSuccess} onUpdateError={handleError} />
-
-<!-- Placeholder for future configuration sections -->
-<!-- <div class="card shadow-sm p-3 mb-4 bg-body rounded">
-	<div class="card-body">
-		<h2 class="card-title">Protocol Settings</h2>
-		<div class="alert alert-info">
-			Protocol configuration will be implemented in a future update.
-		</div>
-	</div>
-</div> -->
+<NetworkConfig
+	bind:this={networkConfigRef}
+/>
