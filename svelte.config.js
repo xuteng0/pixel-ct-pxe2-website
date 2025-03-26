@@ -13,18 +13,19 @@ const config = {
 			precompress: false,
 			strict: true
 		}),
-		
+
 		// This ensures all routes are prerendered as static HTML
 		prerender: {
-			entries: ['*']
+			entries: ['*'],
+			crawl: true,
 		},
-		
+
 		// Control asset paths for better ESP32 compatibility
 		paths: {
 			base: '',
 			assets: ''
 		},
-		
+
 		// Customize how assets are handled
 		inlineStyleThreshold: 0 // Don't inline styles to keep files separate
 	}

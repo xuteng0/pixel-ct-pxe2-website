@@ -52,33 +52,44 @@
 		errorMessage = message;
 		successMessage = '';
 	}
-	
+
 	// Handle Message Mapping updates
 	function handleMessageMappingUpdate(event) {
 		const { messageArrays } = event.detail;
 		console.log('Message mapping updated:', JSON.stringify(messageArrays));
-		
+
 		// Here you would typically send the data to your API
 		// For example:
 		// updateMessageMappings(messageArrays)
 		//   .then(() => handleSuccess('Message mappings updated successfully!'))
 		//   .catch(err => handleError('Failed to update message mappings: ' + err.message));
-		
+
 		// For demo, we'll just show success
 		handleSuccess('Message mappings updated successfully!');
 	}
-	
+
 	// Define elevator message types
 	const elevatorMessageTypes = [
-		"Seismic", "Inspection", "Emergency Power", "Overload", "Independent Service", 
-		"Sabbath", "Swing", "Normal", "Out of Service", "Fire Phase 1", 
-		"Fire Phase 2", "Recall to Main Floor", "Recall to Alternate Floor", 
-		"EMS Phase 1", "EMS Phase 2"
+		'Seismic',
+		'Inspection',
+		'Emergency Power',
+		'Overload',
+		'Independent Service',
+		'Sabbath',
+		'Swing',
+		'Normal',
+		'Out of Service',
+		'Fire Phase 1',
+		'Fire Phase 2',
+		'Recall to Main Floor',
+		'Recall to Alternate Floor',
+		'EMS Phase 1',
+		'EMS Phase 2'
 	];
 </script>
 
 <svelte:head>
-	<title>Configuration - CT-PX2-E Encoder</title>
+	<title>Configuration - CT-PX2E Encoder</title>
 </svelte:head>
 
 <!-- Alert messages -->
@@ -99,24 +110,24 @@
 	/>
 {/if}
 
-<!-- Network Configuration Component -->
-<NetworkConfig onUpdateSuccess={handleSuccess} onUpdateError={handleError} />
-
 <!-- Floor Mapping Component -->
 <FloorMapping onUpdateSuccess={handleSuccess} onUpdateError={handleError} />
 
 <!-- Message Mapping Component - using our new component -->
 <div class="mb-4">
-	<MessageMapping 
+	<MessageMapping
 		messageTypes={elevatorMessageTypes}
 		initialRows={11}
 		maxRows={21}
-		title="Message Type Mapping" 
+		title="Message Type Mapping"
 		subtitle="Configure elevator message types"
 		infoText="Select message types to map to specific functions. Each message type can only be used once."
-		on:update={handleMessageMappingUpdate} 
+		on:update={handleMessageMappingUpdate}
 	/>
 </div>
+
+<!-- Network Configuration Component -->
+<NetworkConfig onUpdateSuccess={handleSuccess} onUpdateError={handleError} />
 
 <!-- Placeholder for future configuration sections -->
 <!-- <div class="card shadow-sm p-3 mb-4 bg-body rounded">

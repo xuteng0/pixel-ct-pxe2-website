@@ -20,8 +20,8 @@ export default defineConfig({
 		rollupOptions: {
 			output: {
 				// Use manualChunks instead of trying to control filenames directly
-				manualChunks: undefined,
-				assetFileNames: 'assets/[name].[ext]'
+				manualChunks: undefined
+				// Removed assetFileNames as it is overridden by SvelteKit
 			}
 		}
 	}

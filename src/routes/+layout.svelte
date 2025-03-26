@@ -2,21 +2,22 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
 	import { page } from '$app/stores';
-	import { connectionStatus, checkConnection } from '$lib/api/connection';
+	import { connectionStatus } from '$lib/api/connection';
+	import { startConnectionMonitoring } from '$lib/api/connection';
 
 	// Import Bootstrap CSS and icons
 	import 'bootstrap/dist/css/bootstrap.min.css';
 	import 'bootstrap-icons/font/bootstrap-icons.css';
 
-	// Initialize Bootstrap JS
+	// Connection monitoring handler
+	let stopConnectionMonitoring: (() => void) | null = null;
+
+	// Initialize Bootstrap JS and connection monitoring
 	onMount(() => {
 		import('bootstrap/dist/js/bootstrap.bundle.min.js');
 
-		// Initial connection check
-		checkConnection();
-
-		// Start periodic connection monitoring
-		stopConnectionMonitoring = startConnectionMonitoring();
+		// Start connection monitoring (which includes initial check)
+		stopConnectionMonitoring = startConnectionMonitoring(15000); // Check every 15 seconds instead of 10
 	});
 
 	// Clean up on destroy
@@ -26,20 +27,7 @@
 		}
 	});
 
-	// Function to start connection monitoring
-	function startConnectionMonitoring() {
-		// Check connection every 10 seconds
-		const intervalId = setInterval(async () => {
-			await checkConnection();
-		}, 10000);
-
-		return () => clearInterval(intervalId);
-	}
-
-	// Stop connection monitoring when component is destroyed
-	let stopConnectionMonitoring: (() => void) | null = null;
-
-	// Display connection status
+	// Compute connection display properties
 	$: connectionStatusClass =
 		$connectionStatus === 'connected'
 			? 'text-success'
@@ -63,15 +51,15 @@
 	function getPageTitle(path: string): string {
 		switch (path) {
 			case '/':
-				return 'CT-PX2-E Encoder';
+				return 'CT-PX2E Encoder';
 			case '/config':
-				return 'CT-PX2-E Configuration';
+				return 'CT-PX2E Configuration';
 			case '/monitor':
-				return 'CT-PX2-E Monitor';
+				return 'CT-PX2E Monitor';
 			case '/production':
-				return 'CT-PX2-E Production';
+				return 'CT-PX2E Production';
 			default:
-				return 'CT-PX2-E Encoder';
+				return 'CT-PX2E Encoder';
 		}
 	}
 </script>
@@ -81,7 +69,7 @@
 		<div class="container-fluid">
 			<a class="navbar-brand" href="/">
 				<img src="/favicon.ico" alt="logo" class="me-2 ms-3" height="32" />
-				<span>CT-PX2-E Encoder</span>
+				<span>CT-PX2E Encoder</span>
 			</a>
 
 			<button
@@ -143,7 +131,7 @@
 		<!-- Common page header with title and connection status -->
 		<header id="header" class="text-center mb-4">
 			<h1>{pageTitle}</h1>
-			<div class="text-muted">
+			<div class="text-muted connection-status">
 				<small>
 					Network Status:
 					<span class={connectionStatusClass}>
@@ -193,6 +181,11 @@
 	/* Header styles */
 	h1 {
 		color: #00bfb3;
+	}
+
+	/* Connection status transition */
+	.connection-status {
+		transition: opacity 0.3s ease;
 	}
 
 	/* Active nav link styling */

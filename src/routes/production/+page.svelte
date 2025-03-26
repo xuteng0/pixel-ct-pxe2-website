@@ -3,13 +3,11 @@
 	import { onMount } from 'svelte';
 	import {
 		error as apiError,
-		loading,
-		loadAllSettings,
+		isUpdating,
 		productionSettings,
 		appSettings,
-		firmwareVersion
+		fetchSettings,
 	} from '$lib/api/store';
-	import { connectionStatus } from '$lib/api/connection';
 	import Alert from '$lib/components/Alert.svelte';
 	import DeviceInfo from '$lib/components/DeviceInfo.svelte';
 
@@ -50,7 +48,7 @@
 		console.log('Loading all settings...');
 
 		try {
-			await loadAllSettings();
+			await fetchSettings();
 
 			console.log(
 				'Settings loaded. Production settings:',
@@ -68,11 +66,6 @@
 	onMount(() => {
 		console.log('Production page mounted');
 
-		// For development mode, initialize with mock data immediately
-		if (inDevMode) {
-			initDevData();
-		}
-
 		// Then load actual data
 		loadData();
 
@@ -83,7 +76,7 @@
 </script>
 
 <svelte:head>
-	<title>Production - CT-PX2-E Encoder</title>
+	<title>Production - CT-PX2E Encoder</title>
 	<meta name="robots" content="noindex, nofollow" />
 </svelte:head>
 
@@ -97,7 +90,7 @@
 {/if}
 
 <!-- Loading state -->
-{#if $loading && !pageLoaded}
+{#if $isUpdating && !pageLoaded}
 	<div class="card shadow-sm p-3 mb-4 bg-body rounded">
 		<div class="card-body text-center">
 			<div class="spinner-border text-primary" role="status">
@@ -110,7 +103,6 @@
 	<!-- Device Information Component -->
 	<DeviceInfo
 		editable={true}
-		showButtons={false}
 		{waitingForReboot}
 		onSuccess={(message) => handleSuccess(message)}
 		onError={(message) => handleError(message)}

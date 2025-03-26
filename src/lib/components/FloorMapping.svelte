@@ -1,74 +1,48 @@
 <!-- src/lib/components/FloorMapping.svelte -->
 <script lang="ts">
-	import { onMount } from 'svelte';
-	import { appSettings, loading, fetchAppSettings, updateAppSettings } from '$lib/api/store';
-	import { connectionStatus } from '$lib/api/connection';
+	import {
+		appSettings,
+		postAppSettings,
+		connectionStatus,
+		isUpdating
+	} from '$lib/api/store';
+
+	import type { AppSettings, MappingSettings  } from '$lib/api/types';
 
 	// Props
 	export let onUpdateSuccess: (message: string) => void = () => {};
 	export let onUpdateError: (message: string) => void = () => {};
 
 	// Local state
-	let isUpdating = false;
-	let formInitialized = false;
 	let floorInput = '';
 	let floorLabels: string[] = [];
 
-	// Initialize floor labels from settings
-	onMount(async () => {
-		try {
-			// Fetch settings if they haven't been loaded yet
-			if (!$appSettings) {
-				await fetchAppSettings();
-			}
-
-			// Initialize floor labels from app settings
-			if ($appSettings && $appSettings.mappings && $appSettings.mappings.floor_labels) {
-				floorLabels = [...$appSettings.mappings.floor_labels];
-				floorInput = labelsToNotation(floorLabels);
-			}
-
-			formInitialized = true;
-			console.log('Floor mapping initialized:', floorLabels);
-		} catch (error) {
-			console.error('Error initializing floor mapping:', error);
-			onUpdateError('Failed to load floor mapping settings');
-		}
-	});
-
-	// Update with real settings when they load
-	$: if ($appSettings && $connectionStatus === 'connected' && !formInitialized) {
-		if (
-			$appSettings.mappings &&
-			$appSettings.mappings.floor_labels &&
-			$appSettings.mappings.floor_labels.length
-		) {
-			floorLabels = [...$appSettings.mappings.floor_labels];
-			floorInput = labelsToNotation(floorLabels);
-		}
+	// Bind floorLabels and floorInput to the store
+	$: if ($appSettings?.mappings?.floor_labels) {
+		floorLabels = $appSettings.mappings.floor_labels; // Directly bind to the store
+		floorInput = labelsToNotation(floorLabels);
 	}
 
 	// Function to update settings
-	async function handleUpdateSettings() {
+	async function sendFloorMapping() {
 		console.log('Update button pressed for floor mappings');
-		isUpdating = true;
 
 		try {
 			if (!$appSettings) {
 				throw new Error('Settings not loaded');
 			}
 
-			// Create updated settings object
-			const updatedSettings = { ...$appSettings };
+			// Create updated settings object as Partial<AppSettings>
+			const updatedSettings: Partial<AppSettings> = { ...$appSettings };
 			if (!updatedSettings.mappings) {
-				updatedSettings.mappings = { floor_labels: [] };
+				updatedSettings.mappings = {} as Partial<MappingSettings>;
 			}
-			updatedSettings.mappings.floor_labels = [...floorLabels];
+			updatedSettings.mappings.floor_labels = floorLabels; // Pass directly
 
 			console.log('Floor labels to be updated:', floorLabels);
 
 			// Update settings via API
-			const result = await updateAppSettings(updatedSettings);
+			const result = await postAppSettings(updatedSettings);
 
 			if (result) {
 				console.log('Floor labels updated successfully');
@@ -80,8 +54,6 @@
 		} catch (err: any) {
 			console.error('Error updating floor labels:', err);
 			onUpdateError(err.message || 'Failed to update floor labels');
-		} finally {
-			isUpdating = false;
 		}
 	}
 
@@ -118,6 +90,10 @@
 				// Handle ranges like "1-5"
 				const [start, end] = part.split('-').map((p) => p.trim());
 
+				if (!start || !end) {
+					throw new Error(`Invalid range: ${part} (missing start or end)`);
+				}
+
 				// If range contains non-numeric values like "B1-B3"
 				if (isNaN(parseInt(start)) || isNaN(parseInt(end))) {
 					// Check if there's a prefix
@@ -137,8 +113,7 @@
 							result.push(`${prefix}${i}`);
 						}
 					} else {
-						// If no numeric pattern found, add as is
-						result.push(part);
+						throw new Error(`Invalid range: ${part} (mismatched prefixes or format)`);
 					}
 				} else {
 					// Numeric range like "1-5"
@@ -155,6 +130,9 @@
 				}
 			} else {
 				// Single value
+				if (!part.match(/^([a-zA-Z]*\d*|\d+)$/)) {
+					throw new Error(`Invalid label: ${part}`);
+				}
 				result.push(part);
 			}
 		}
@@ -253,24 +231,18 @@
 	<div class="card-body">
 		<h2 class="card-title">Floor Mapping</h2>
 
-		{#if $loading}
+		{#if isUpdating}
 			<div class="d-flex justify-content-center my-4">
 				<div class="spinner-border text-primary" role="status">
 					<span class="visually-hidden">Loading...</span>
 				</div>
 			</div>
 		{:else}
-			<form on:submit|preventDefault={handleUpdateSettings}>
+			<form on:submit|preventDefault={sendFloorMapping}>
 				<fieldset disabled={isUpdating}>
 					<div class="mb-4 {isUpdating ? 'opacity-50' : ''}">
 						<div class="alert alert-info mb-3">
-							<small>
-								Use comma-separated values in the notation field. Ranges can be specified with a
-								dash (e.g., "B2-B1,L,G,1-10,PH").
-							</small>
-						</div>
-
-						<div class="row g-3 align-items-end mb-3">
+							msgs
 							<div class="col-md-9">
 								<label for="floorInput" class="form-label"> Floor Labels Notation </label>
 								<input
@@ -298,16 +270,18 @@
 							<div class="card-header">
 								<div class="d-flex justify-content-between align-items-center">
 									<h5 class="mb-0">Floor Labels</h5>
-									<span class="badge bg-primary">{floorLabels.length} floors</span>
+									<span class="badge bg-primary">
+										{$appSettings?.mappings?.floor_labels?.length || 0} floors
+									</span>
 								</div>
 							</div>
 							<div class="card-body p-2">
-								{#if floorLabels.length === 0}
+								{#if !$appSettings?.mappings?.floor_labels?.length}
 									<p class="text-muted text-center">No floor labels defined</p>
 								{:else}
 									<div class="floor-container">
 										<div class="floor-grid">
-											{#each floorLabels as label, index}
+											{#each $appSettings.mappings.floor_labels as label, index}
 												<div class="floor-item">
 													<span class="floor-index">{index + 1}:</span>
 													<span class="floor-label">{label}</span>
@@ -326,7 +300,9 @@
 					<button
 						type="submit"
 						class="btn btn-primary button-effect"
-						disabled={isUpdating || floorLabels.length === 0 || $connectionStatus !== 'connected'}
+						disabled={isUpdating ||
+							!$appSettings?.mappings?.floor_labels?.length ||
+							$connectionStatus !== 'connected'}
 					>
 						{#if isUpdating}
 							<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"

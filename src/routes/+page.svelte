@@ -50,7 +50,7 @@
 </script>
 
 <svelte:head>
-	<title>Home - CT-PX2-E Encoder</title>
+	<title>Home - CT-PX2E Encoder</title>
 </svelte:head>
 
 <!-- Alert messages -->

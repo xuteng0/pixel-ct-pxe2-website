@@ -1,36 +1,69 @@
 // src/lib/api/connection.ts
-import { writable } from 'svelte/store';
+import { writable, get } from 'svelte/store';
 import { API_ENDPOINTS } from './endpoints';
 
 // Connection status store
 export const connectionStatus = writable<'connected' | 'disconnected' | 'connecting'>('connecting');
 
+// Track in-flight connection checks to prevent duplicate state changes
+let checkInProgress = false;
+
 /**
- * Check if the device is connected by making a simple request to the API
+ * Check if the device is connected by pinging the API
+ * @param forceStatusUpdate Force the connection status to update even if already set
  * @returns Promise<boolean> true if connected, false otherwise
  */
-export async function checkConnection(): Promise<boolean> {
-  try {
-    connectionStatus.set('connecting');
+export async function checkConnection(forceStatusUpdate = false): Promise<boolean> {
+  // Don't change status to "connecting" if we're already in that state or if a check is in progress
+  const currentStatus = get(connectionStatus);
 
-    // Try to fetch firmware version as a lightweight connection test
-    const response = await fetch(API_ENDPOINTS.FIRMWARE_VERSION, {
+  // Prevent multiple simultaneous checks
+  if (checkInProgress) {
+    return currentStatus === 'connected';
+  }
+
+  try {
+    checkInProgress = true;
+
+    // Only set to connecting if we're forcing an update or if we're disconnected
+    if (forceStatusUpdate || currentStatus === 'disconnected') {
+      connectionStatus.set('connecting');
+    }
+
+    // Use the dedicated ping endpoint for connection checking
+    const response = await fetch(API_ENDPOINTS.PING, {
       method: 'GET',
-      // Use a short timeout
-      signal: AbortSignal.timeout(3000)
+      // Use a short timeout for quick feedback
+      signal: AbortSignal.timeout(2000),
+      headers: {
+        // Prevent caching
+        'Cache-Control': 'no-cache, no-store',
+        'Pragma': 'no-cache'
+      }
     });
 
     if (response.ok) {
-      connectionStatus.set('connected');
+      // Only update the status if it's changed
+      if (currentStatus !== 'connected') {
+        connectionStatus.set('connected');
+      }
       return true;
     } else {
-      connectionStatus.set('disconnected');
+      // Only update the status if it's changed
+      if (currentStatus !== 'disconnected') {
+        connectionStatus.set('disconnected');
+      }
       return false;
     }
   } catch (error) {
     console.error('Connection check failed:', error);
-    connectionStatus.set('disconnected');
+    // Only update the status if it's changed
+    if (currentStatus !== 'disconnected') {
+      connectionStatus.set('disconnected');
+    }
     return false;
+  } finally {
+    checkInProgress = false;
   }
 }
 
@@ -55,7 +88,8 @@ export async function waitForConnection(
       onAttempt(attempts, maxAttempts);
     }
 
-    const isConnected = await checkConnection();
+    // Force status updates during reconnection attempts for better feedback
+    const isConnected = await checkConnection(true);
     if (isConnected) {
       return true;
     }
@@ -73,8 +107,12 @@ export async function waitForConnection(
  * @returns Function to stop monitoring
  */
 export function startConnectionMonitoring(intervalMs = 10000): () => void {
-  const intervalId = setInterval(async () => {
-    await checkConnection();
+  // Do an initial check with forced update
+  checkConnection(true);
+
+  const intervalId = setInterval(() => {
+    // Regular checks should not force status updates
+    checkConnection(false);
   }, intervalMs);
 
   return () => {
@@ -108,6 +146,9 @@ export async function rebootAndWaitForReconnection(
       console.error('Failed to initiate reboot:', await response.text());
       return false;
     }
+
+    // Explicitly set status to disconnected
+    connectionStatus.set('disconnected');
 
     // Wait for the device to actually go offline (it might take a moment)
     await new Promise(resolve => setTimeout(resolve, 2000));

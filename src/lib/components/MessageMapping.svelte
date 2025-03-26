@@ -1,29 +1,13 @@
 <script lang="ts">
 	import Select from 'svelte-select';
-	import { createEventDispatcher } from 'svelte';
+	import { appSettings, postAppSettings } from '$lib/api/store';
+	import type { AppSettings, MappingSettings } from '$lib/api/types';
 
 	// Component props
-	export let messageTypes = [
-		'Seismic',
-		'Inspection',
-		'Emergency Power',
-		'Overload',
-		'Independent Service',
-		'Sabbath',
-		'Swing',
-		'Normal',
-		'Out of Service',
-		'Fire Phase 1',
-		'Fire Phase 2',
-		'Recall to Main Floor',
-		'Recall to Alternate Floor',
-		'EMS Phase 1',
-		'EMS Phase 2'
-	];
 	export let initialRows = 11;
 	export let maxRows = 21;
 	export let title = 'Message Type Mapping';
-	
+
 	// Change these to export const since they're not being used
 	export const subtitle = 'Map message types to specific functions';
 	export let infoText =
@@ -31,18 +15,24 @@
 	export let onUpdateSuccess: (message: string) => void = () => {};
 	export const onUpdateError: (message: string) => void = () => {};
 
-	// Create event dispatcher
-	const dispatch = createEventDispatcher();
+	// Dynamically load messageOptions from appSettings
+	let messageSelections: number[][] = [];
+	$: if ($appSettings?.mappings?.msgs) {
+		messageSelections = $appSettings.mappings.msgs;
+	}
+
+	let messageOptions: string[] = [];
+	$: if ($appSettings?.mappings?.msg_opts) {
+		messageOptions = $appSettings.mappings.msg_opts;
+	}
 
 	// Handle errors within the component instead of using the unused prop
 	function handleError(message: string) {
 		console.error(message);
-		// You can also dispatch an event here if needed
-		dispatch('error', { message });
 	}
 
 	// Create the items for the select component with value/label pairs
-	const baseItems = messageTypes.map((label, index) => ({
+	const baseItems = messageOptions.map((label, index) => ({
 		value: label.toLowerCase().replace(/\s+/g, '_'),
 		label: label,
 		index: index // Store the original index
@@ -115,7 +105,7 @@
 	}
 
 	// Function to handle form submission
-	function handleSubmit() {
+	async function handleSubmit() {
 		isUpdating = true;
 
 		// Get the data in the required format: array of number arrays
@@ -140,23 +130,25 @@
 		// Log the array of number arrays format
 		console.log(JSON.stringify(messageArrays));
 
-		// Dispatch event with the data
-		dispatch('update', {
-			messageArrays,
-			formattedData: formData
-		});
+		try {
+			// Call the postAppSettings API to update the backend
+			const success = await postAppSettings({ mappings: { msgs: messageArrays } });
+			if (success) {
+				formSubmitted = true;
+				onUpdateSuccess('Message mappings updated successfully!');
 
-		// Simulate API call with timeout
-		setTimeout(() => {
-			formSubmitted = true;
+				// Reset form submitted state after 3 seconds
+				setTimeout(() => {
+					formSubmitted = false;
+				}, 3000);
+			} else {
+				handleError('Failed to update message mappings.');
+			}
+		} catch (error) {
+			handleError('Failed to update message mappings.');
+		} finally {
 			isUpdating = false;
-			onUpdateSuccess('Message mappings updated successfully!');
-
-			// Reset form submitted state after 3 seconds
-			setTimeout(() => {
-				formSubmitted = false;
-			}, 3000);
-		}, 500);
+		}
 	}
 </script>
 

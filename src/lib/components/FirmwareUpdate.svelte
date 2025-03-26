@@ -24,21 +24,43 @@
 	let currentFileSize = 0;
 	let currentFileUploaded = 0;
 	let currentFileName = '';
+	let preparationProgress = 0; // For tracking progress during preparation steps
+	let preparationWeight = 0.1; // Preparation steps are 10% of total progress
 
 	// Calculate progress reactively based on bytes
-	$: if (totalBytes > 0 && uploadedBytes > 0) {
-		uploadProgress = Math.round((uploadedBytes / totalBytes) * 100);
-	} else {
-		uploadProgress = 0;
-	}
+	$: uploadProgress = totalBytes > 0
+		? Math.round((uploadedBytes / totalBytes) * 100 * (1 - preparationWeight) + preparationProgress * preparationWeight)
+		: preparationProgress;
 
 	// Module instances for dynamic imports
 	let JSZip: any = null;
 	let CryptoJS: any = null;
 	let modulesLoaded = false;
 
+	// Generate a random UUID (RFC4122 v4)
+	function generateUUID(): string {
+		return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
+			const r = (Math.random() * 16) | 0;
+			const v = c === 'x' ? r : (r & 0x3) | 0x8;
+			return v.toString(16);
+		});
+	}
+
 	onMount(async () => {
 		try {
+			// Check if crypto is available at all
+			if (typeof window.crypto === 'undefined') {
+				logMessage('Warning: Web Crypto API not available');
+				// Create a basic crypto object if it doesn't exist
+				(window as any).crypto = {};
+			}
+
+			// Polyfill for crypto.randomUUID if needed
+			if (!window.crypto.randomUUID) {
+				logMessage('Adding crypto.randomUUID polyfill');
+				window.crypto.randomUUID = generateUUID;
+			}
+
 			// Dynamically import JSZip and CryptoJS
 			const jsZipModule = await import('jszip');
 			const cryptoJSModule = await import('crypto-js');
@@ -48,8 +70,8 @@
 
 			modulesLoaded = true;
 			logMessage('ZIP processing modules loaded');
-		} catch (error) {
-			logMessage('Error loading required modules: ' + error);
+		} catch (error: any) {
+			logMessage('Error loading required modules: ' + error.message);
 			onError('Failed to load required modules for firmware update processing');
 		}
 	});
@@ -105,7 +127,7 @@
 	async function uploadWebsiteFiles(files: Map<string, Blob>): Promise<void> {
 		uploadedFiles = 0;
 
-		// websiteFiles size already calculated in totalBytes
+			// Calculate websiteFilesSize
 		let websiteFilesSize = 0;
 		for (const blob of files.values()) {
 			websiteFilesSize += blob.size;
@@ -116,57 +138,30 @@
 		);
 
 		try {
-			let completedSize = 0;
-
-			for (const [path, fileBlob] of files.entries()) {
-				currentFileName = path;
-				currentFileSize = fileBlob.size;
-				currentFileUploaded = 0;
-
-				logMessage(`Uploading: ${path} (${formatFileSize(fileBlob.size)})`);
-
-				await new Promise<void>((resolve, reject) => {
-					const xhr = new XMLHttpRequest();
-					xhr.open('PUT', `/${path}`);
-					xhr.timeout = 30000; // 30 second timeout
-
-					xhr.upload.onprogress = (event) => {
-						if (event.lengthComputable) {
-							// Update individual file progress
-							currentFileUploaded = event.loaded;
-
-							// Update total bytes uploaded - will trigger reactive uploadProgress
-							uploadedBytes = completedSize + event.loaded;
-						}
-					};
-
-					xhr.onload = () => {
-						if (xhr.status >= 200 && xhr.status < 300) {
-							// Add the complete file size to our total completed
-							completedSize += fileBlob.size;
-							uploadedFiles++;
-
-							// Update total bytes one more time to ensure we count the complete file
-							uploadedBytes = completedSize;
-
-							logMessage(`Uploaded: ${path} (${formatFileSize(fileBlob.size)})`);
-							resolve();
-						} else {
-							reject(new Error(`Failed to upload ${path}: ${xhr.status} ${xhr.statusText}`));
-						}
-					};
-
-					xhr.onerror = () => reject(new Error(`Network error uploading ${path}`));
-					xhr.ontimeout = () => reject(new Error(`Timeout uploading ${path}`));
-
-					xhr.send(fileBlob);
-				});
-			}
+			// Use the API client for uploading files
+			await api.uploadStaticFiles(
+				files,
+				(overall, current, total) => {
+					// Update overall progress based solely on bytes
+					uploadedFiles = current;
+					uploadedBytes = Math.round((overall / 100) * websiteFilesSize);
+				},
+				(path, percentage) => {
+					// Update current file progress
+					currentFileName = path;
+					const fileBlob = files.get(path);
+					if (fileBlob) {
+						currentFileSize = fileBlob.size;
+						currentFileUploaded = Math.round((percentage / 100) * fileBlob.size);
+					}
+					logMessage(`Uploading: ${path} - ${percentage}%`);
+				}
+			);
 
 			logMessage(
 				`All ${files.size} website files uploaded successfully (${formatFileSize(websiteFilesSize)})`
 			);
-		} catch (error) {
+		} catch (error: any) {
 			throw new Error(`Website files upload failed: ${error.message}`);
 		}
 	}
@@ -176,23 +171,22 @@
 		logMessage('Uploading firmware binary...');
 
 		try {
-			const response = await fetch('/api/ota-update', {
-				method: 'POST',
-				headers: {
-					'Content-Type': 'application/octet-stream'
-				},
-				body: binary
+			// Use the API client for firmware upload
+			const result = await api.uploadFirmware(binary, (percentage) => {
+					// Update based on actual bytes uploaded
+				const websiteFilesSize = totalBytes - binary.size;
+				const firmwareBytesUploaded = Math.round((percentage / 100) * binary.size);
+				uploadedBytes = websiteFilesSize + firmwareBytesUploaded;
 			});
 
-			if (!response.ok) {
-				throw new Error(
-					`Failed to upload firmware binary: ${response.status} ${response.statusText}`
-				);
+			if (!result.success) {
+				throw new Error(`Failed to upload firmware binary: ${result.message}`);
 			}
 
-			uploadProgress = 100;
+			// Set to 100% only when truly complete
+			uploadedBytes = totalBytes;
 			logMessage('Firmware binary uploaded successfully');
-		} catch (error) {
+		} catch (error: any) {
 			throw new Error(`Firmware binary upload failed: ${error.message}`);
 		}
 	}
@@ -202,19 +196,10 @@
 		logMessage('Signaling website update completion...');
 
 		try {
-			const response = await fetch('/api/website-update-cplt', {
-				method: 'POST'
-			});
-
-			if (!response.ok) {
-				throw new Error(
-					`Failed to signal website update completion: ${response.status} ${response.statusText}`
-				);
-			}
-
-			uploadProgress = 95;
+			// Use the API client for website update completion
+			await api.websiteUpdateComplete();
 			logMessage('Website update completion signaled successfully');
-		} catch (error) {
+		} catch (error: any) {
 			throw new Error(`Failed to signal website update completion: ${error.message}`);
 		}
 	}
@@ -243,12 +228,20 @@
 
 		isUploading = true;
 		uploadProgress = 0;
+		preparationProgress = 0;
+
+		// Define total preparation steps
+		const totalPrepSteps = 3;
+		let currentPrepStep = 0;
 
 		logMessage(`Starting OTA update with file: ${file.name}`);
 
 		try {
 			// Step 1: Unzip the outer ZIP file
 			logMessage('Extracting outer ZIP file...');
+			currentPrepStep++;
+			updatePreparationProgress(currentPrepStep, totalPrepSteps);
+
 			const outerZip = await new JSZip().loadAsync(file);
 
 			// Find the checksum file and inner zip file
@@ -271,7 +264,8 @@
 
 			// Step 2: Read checksums and verify inner ZIP
 			logMessage('Verifying package integrity...');
-			uploadProgress = 10;
+			currentPrepStep++;
+			updatePreparationProgress(currentPrepStep, totalPrepSteps);
 
 			const checksums = await readChecksumFile(await checksumFile);
 			const innerZipBlob = await innerZipFile;
@@ -290,6 +284,9 @@
 
 			// Step 3: Extract inner ZIP
 			logMessage('Extracting inner ZIP file...');
+			currentPrepStep++;
+			updatePreparationProgress(currentPrepStep, totalPrepSteps);
+
 			const innerZip = await new JSZip().loadAsync(innerZipBlob);
 
 			// Prepare files for upload
@@ -322,18 +319,17 @@
 			}
 
 			const firmwareBinarySize = firmwareBinary.size;
-			const totalUploadSize = websiteFilesSize + firmwareBinarySize;
+			totalBytes = websiteFilesSize + firmwareBinarySize;
+			uploadedBytes = 0;
 
 			logMessage(
-				`Found ${websiteFiles.size} website files (${(websiteFilesSize / (1024 * 1024)).toFixed(2)} MB) and firmware binary (${(firmwareBinarySize / (1024 * 1024)).toFixed(2)} MB)`
+				`Found ${websiteFiles.size} website files (${formatFileSize(websiteFilesSize)}) and firmware binary (${formatFileSize(firmwareBinarySize)})`
 			);
-			logMessage(`Total upload size: ${(totalUploadSize / (1024 * 1024)).toFixed(2)} MB`);
+			logMessage(`Total upload size: ${formatFileSize(totalBytes)}`);
 
 			// Reset tracking variables for upload
 			totalFiles = websiteFiles.size + 1; // +1 for firmware binary
 			uploadedFiles = 0;
-			totalBytes = totalUploadSize;
-			uploadedBytes = 0;
 
 			uploadProgress = 30;
 
@@ -431,6 +427,11 @@
 		if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
 		return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 	}
+
+	// Function to update preparation progress
+	function updatePreparationProgress(step: number, totalSteps: number): void {
+		preparationProgress = Math.round((step / totalSteps) * 100);
+	}
 </script>
 
 <section class="card shadow-sm p-3 mb-5 bg-body rounded">
@@ -478,7 +479,7 @@
 					on:change={handleFileChange}
 					disabled={isUploading || waitingForReboot || $connectionStatus !== 'connected'}
 				/>
-				<div id="firmwareFileHelp" class="form-text">Select a CT-PX2-E firmware .zip package</div>
+				<div id="firmwareFileHelp" class="form-text">Select a CT-PX2E firmware .zip package</div>
 			</div>
 
 			<div class="d-grid gap-2">

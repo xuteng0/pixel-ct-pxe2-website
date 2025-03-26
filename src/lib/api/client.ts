@@ -1,5 +1,6 @@
 // src/lib/api/client.ts
-import { API_ENDPOINTS, type AppSettings, type ProductionSettings } from './endpoints';
+import { API_ENDPOINTS } from './endpoints';
+import type { AppSettings, ProductionSettings, ApiClient } from './types';
 
 /**
  * Handles API errors consistently
@@ -78,7 +79,7 @@ async function post<T>(url: string, data?: any): Promise<T> {
 /**
  * API implementation
  */
-export const api = {
+export const api: ApiClient = {
   /**
    * Get application settings
    */
@@ -103,14 +104,14 @@ export const api = {
   /**
    * Update application settings
    */
-  async updateAppSettings(settings: AppSettings): Promise<void> {
+  async postAppSettings(settings: AppSettings): Promise<void> {
     await post(API_ENDPOINTS.UPDATE_APP_SETTINGS, settings);
   },
 
   /**
    * Update production settings
    */
-  async updateProductionSettings(settings: ProductionSettings): Promise<void> {
+  async postProductionSettings(settings: ProductionSettings): Promise<void> {
     await post(API_ENDPOINTS.UPDATE_PROD_SETTINGS, settings);
   },
 
@@ -195,7 +196,7 @@ export const api = {
   uploadStaticFile(path: string, file: Blob, onProgress?: (percentage: number) => void): Promise<void> {
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
-      xhr.open('PUT', `/${path}`);
+      xhr.open('PUT', `${API_ENDPOINTS.STATIC_FILE_BASE}${path}`);
       xhr.timeout = 30000; // 30 second timeout for individual files
 
       // Set up progress tracking if callback provided
@@ -256,6 +257,31 @@ export const api = {
       } catch (error) {
         throw new Error(`Failed to upload ${path}: ${error.message}`);
       }
+    }
+  },
+
+  /**
+   * Shut down the WiFi module
+   */
+  async shutdownWiFi(): Promise<boolean> {
+    try {
+      const response = await fetch(API_ENDPOINTS.SHUTDOWN_WIFI, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ action: 'shutdown' })
+      });
+
+      if (response.ok) {
+        return true;
+      } else {
+        console.error('Failed to shut down WiFi:', await response.text());
+        return false;
+      }
+    } catch (error) {
+      console.error('Error in WiFi shutdown process:', error);
+      return false;
     }
   }
 };
