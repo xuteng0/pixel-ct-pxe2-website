@@ -20,10 +20,8 @@
 			// Trigger update functions in both child components
 			await Promise.all([ethernetConfigRef?.updateSettings(), wifiConfigRef?.updateSettings()]);
 
-			onUpdateSuccess('Network settings updated successfully');
 		} catch (err: any) {
 			console.error('Error updating settings:', err);
-			onUpdateError(err.message || 'Failed to update network settings');
 		}
 	}
 
@@ -36,7 +34,6 @@
 			}
 		} catch (error) {
 			console.error('Error loading network settings:', error);
-			onUpdateError('Failed to load network settings');
 		}
 	});
 </script>

@@ -1,53 +1,48 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import Select from 'svelte-select';
-	import { appSettings, postAppSettings } from '$lib/api/store';
+	import { appSettings, postAppSettings, isUpdating } from '$lib/api/store';
 	import type { AppSettings, MappingSettings } from '$lib/api/types';
 
-	// Component props
-	export let initialRows = 11;
-	export let maxRows = 21;
-	export let title = 'Message Type Mapping';
+	interface MessageItem {
+		value: string;
+		label: string;
+		index: number;
+		selectable?: boolean;
+	}
 
-	// Change these to export const since they're not being used
-	export const subtitle = 'Map message types to specific functions';
-	export let infoText =
-		'Select message types to map to specific functions. Each message type can only be used once. Selecting a message type will add a new row for additional mappings.';
-	export let onUpdateSuccess: (message: string) => void = () => {};
-	export const onUpdateError: (message: string) => void = () => {};
+	interface Row {
+		id: number;
+		selection: MessageItem[];
+	}
 
-	// Dynamically load messageOptions from appSettings
 	let messageSelections: number[][] = [];
-	$: if ($appSettings?.mappings?.msgs) {
-		messageSelections = $appSettings.mappings.msgs;
-	}
+	let messageItems: MessageItem[] = [];
 
-	let messageOptions: string[] = [];
+	// Reactive statement for messageItems
 	$: if ($appSettings?.mappings?.msg_opts) {
-		messageOptions = $appSettings.mappings.msg_opts;
+		messageItems = $appSettings.mappings.msg_opts.map((label, index) => ({
+			value: label.toLowerCase().replace(/\s+/g, '_'),
+			label: label,
+			index: index
+		}));
 	}
 
-	// Handle errors within the component instead of using the unused prop
-	function handleError(message: string) {
-		console.error(message);
-	}
+	onMount(() => {
+		if ($appSettings?.mappings?.msgs) {
+			messageSelections = [...$appSettings.mappings.msgs];
+		}
+	});
 
-	// Create the items for the select component with value/label pairs
-	const baseItems = messageOptions.map((label, index) => ({
-		value: label.toLowerCase().replace(/\s+/g, '_'),
-		label: label,
-		index: index // Store the original index
-	}));
-
-	// Store for table rows
-	let rows = Array.from({ length: initialRows }, (_, i) => ({ id: i + 1, selection: [] }));
+	// Fix the number of rows to 11
+	const fixedRows = 11;
+	let rows: Row[] = Array.from({ length: fixedRows }, (_, i) => ({ id: i + 1, selection: [] }));
 
 	// Form state
-	let isUpdating = false;
-	let formSubmitted = false;
-	let formData = {};
+	let formData: { mappings?: { id: number; selections: string[] }[] } = {};
 
 	// Function to get available items for a specific row
-	function getAvailableItems(rowId) {
+	function getAvailableItems(rowId: number): MessageItem[] {
 		// Get all selected items from other rows
 		const selectedInOtherRows = rows
 			.filter((r) => r.id !== rowId)
@@ -55,14 +50,14 @@
 			.map((item) => item.value);
 
 		// Return items that aren't selected in other rows
-		return baseItems.map((item) => ({
+		return messageItems.map((item) => ({
 			...item,
 			selectable: !selectedInOtherRows.includes(item.value)
 		}));
 	}
 
 	// Function to handle selection change
-	function handleSelect(event, rowId) {
+	function handleSelect(event: CustomEvent<MessageItem>, rowId: number): void {
 		// Find and update the row with the selection
 		const rowIndex = rows.findIndex((r) => r.id === rowId);
 		if (rowIndex !== -1) {
@@ -77,26 +72,13 @@
 				rows[rowIndex].selection = [...rows[rowIndex].selection, event.detail];
 			}
 
-			// If this is the initialRows'th row and something was selected, add rows up to maxRows
-			if (
-				rowIndex === initialRows - 1 &&
-				rows[rowIndex].selection.length > 0 &&
-				rows.length === initialRows
-			) {
-				const newRows = Array.from({ length: maxRows - initialRows }, (_, i) => ({
-					id: i + initialRows + 1,
-					selection: []
-				}));
-				rows = [...rows, ...newRows];
-			}
-
 			// Force Svelte to update
 			rows = rows.slice();
 		}
 	}
 
 	// Function to handle clearing selections
-	function handleClear(rowId) {
+	function handleClear(rowId: number): void {
 		const rowIndex = rows.findIndex((r) => r.id === rowId);
 		if (rowIndex !== -1) {
 			rows[rowIndex].selection = [];
@@ -104,10 +86,7 @@
 		}
 	}
 
-	// Function to handle form submission
-	async function handleSubmit() {
-		isUpdating = true;
-
+	async function updateMessageMapping(): Promise<void> {
 		// Get the data in the required format: array of number arrays
 		// where numbers represent message index starting from 0
 		const messageArrays = rows
@@ -128,45 +107,38 @@
 		};
 
 		// Log the array of number arrays format
+		console.info('Message mappings:');
 		console.log(JSON.stringify(messageArrays));
 
 		try {
 			// Call the postAppSettings API to update the backend
 			const success = await postAppSettings({ mappings: { msgs: messageArrays } });
 			if (success) {
-				formSubmitted = true;
-				onUpdateSuccess('Message mappings updated successfully!');
-
-				// Reset form submitted state after 3 seconds
-				setTimeout(() => {
-					formSubmitted = false;
-				}, 3000);
+				console.info('Message mappings updated successfully.');
 			} else {
-				handleError('Failed to update message mappings.');
+				console.warn('Failed to update message mappings.');
 			}
 		} catch (error) {
-			handleError('Failed to update message mappings.');
+			console.error('Error updating message mappings:', error);
 		} finally {
-			isUpdating = false;
 		}
 	}
 </script>
 
 <div class="card shadow-sm p-3 mb-4 bg-body rounded">
 	<div class="card-body">
-		<h2 class="card-title">{title}</h2>
+		<h2 class="card-title">Message Mapping</h2>
 
-		{#if infoText}
-			<div class="alert alert-info mb-3">
-				<small>{infoText}</small>
-			</div>
-		{/if}
+		<div class="alert alert-info mb-3">
+			<small
+				>'Select message types to map to specific functions. Each message type can only be used
+				once. Selecting a message type will add a new row for additional mappings.';
+			</small>
+		</div>
 
-		<slot name="before-form"></slot>
-
-		<form on:submit|preventDefault={handleSubmit}>
-			<fieldset disabled={isUpdating}>
-				<div class="mb-4 {isUpdating ? 'opacity-50' : ''}">
+		<form on:submit|preventDefault={updateMessageMapping}>
+			<fieldset disabled={$isUpdating}>
+				<div class="mb-4 {$isUpdating ? 'opacity-50' : ''}">
 					<div class="table-responsive">
 						<table class="table table-sm table-hover">
 							<thead class="table-light">
@@ -200,8 +172,8 @@
 
 				<!-- Update Button -->
 				<div class="d-grid gap-2 mt-4">
-					<button type="submit" class="btn btn-primary button-effect" disabled={isUpdating}>
-						{#if isUpdating}
+					<button type="submit" class="btn btn-primary button-effect" disabled={$isUpdating}>
+						{#if $isUpdating}
 							<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"
 							></span>
 							Updating...
@@ -212,17 +184,6 @@
 				</div>
 			</fieldset>
 		</form>
-
-		<slot name="after-form"></slot>
-
-		{#if formSubmitted}
-			<div class="alert alert-success mt-4">
-				<h5>Mapping updated successfully!</h5>
-				<pre class="bg-light p-3 mt-2 rounded">{JSON.stringify(formData, null, 2)}</pre>
-			</div>
-		{/if}
-
-		<slot name="footer"></slot>
 	</div>
 </div>
 

@@ -15,7 +15,7 @@ export const error = writable<string | null>(null);
 export const isUpdating = writable<boolean>(false);
 
 // Enable debug mode to log all API requests and responses
-const DEBUG_API = true;
+const DEBUG_API = false;
 
 // Helper function to pretty-print JSON
 function prettyPrintJSON(obj: any, label: string): void {
