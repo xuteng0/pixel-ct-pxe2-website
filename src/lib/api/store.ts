@@ -15,7 +15,7 @@ export const error = writable<string | null>(null);
 export const isUpdating = writable<boolean>(false);
 
 // Enable debug mode to log all API requests and responses
-const DEBUG_API = false;
+const DEBUG_API = true;
 
 // Helper function to pretty-print JSON
 function prettyPrintJSON(obj: any, label: string): void {
@@ -35,10 +35,6 @@ async function safeApiCall<T>(
   isUpdating.set(true); // Set isUpdating to true when the API call starts
   error.set(null);
 
-  // if (DEBUG_API) {
-  //   console.log(`🔄 Starting: ${operationName}`);
-  // }
-
   try {
     const result = await apiCall();
 
@@ -53,9 +49,6 @@ async function safeApiCall<T>(
   } finally {
     isUpdating.set(false); // Set isUpdating to false when the API call completes
 
-    // if (DEBUG_API) {
-    //   console.log(`✅ Completed: ${operationName}`);
-    // }
   }
 }
 
@@ -97,7 +90,7 @@ function deepMerge<T extends object>(target: T, source: Partial<T>): T {
  * Fetch application settings from the backend
  */
 async function fetchAppSettings(): Promise<void> {
-  // console.log('Function: fetchAppSettings, Method: GET');
+  console.log('Function: fetchAppSettings, Method: GET');
   const result = await safeApiCall<any>(
     () => api.getAppSettings(),
     'Failed to fetch application settings',
@@ -105,7 +98,7 @@ async function fetchAppSettings(): Promise<void> {
   );
 
   if (result !== null) {
-    console.log('Content Received:', result);
+
     const transformedResult: AppSettings = {
       ptc_sel: {
         input: result.ptc_sel?.input || [],
@@ -138,15 +131,7 @@ async function fetchAppSettings(): Promise<void> {
       }
     };
 
-    // show transformedResult in console
-    if (DEBUG_API)
-      console.log('Transformed Result:', transformedResult);
-
     appSettings.set(transformedResult);
-
-    //show appSettings in console
-    if (DEBUG_API)
-      printStoreValue(appSettings);
   }
 }
 
@@ -154,7 +139,7 @@ async function fetchAppSettings(): Promise<void> {
  * Fetch production settings from the backend
  */
 async function fetchProductionSettings(): Promise<void> {
-  // console.log('Function: fetchProductionSettings, Method: GET');
+  console.log('Function: fetchProductionSettings, Method: GET');
   const prod_result = await safeApiCall<any>(
     () => api.getProductionSettings(),
     'Failed to fetch production settings',
@@ -167,36 +152,33 @@ async function fetchProductionSettings(): Promise<void> {
     'Fetch Firmware Version'
   );
 
+
   if (prod_result !== null && fv_result !== null) {
     console.log('Content Received:', prod_result, fv_result);
-
     const transformedResult: ProductionSettings = {
       SN: prod_result.sn || '',
       MAC_ETH: prod_result.eth_mac || '',
       MAC_WIFI: prod_result.wifi_mac || '',
-      FV: fv_result.fv || '',
+      FV: fv_result.fv || ''
     };
 
-    // show transformedResult in console
-    if (DEBUG_API)
-      console.log('Transformed Result:', transformedResult);
-
     productionSettings.set(transformedResult);
-
-    //show productionSettings in console
-    if (DEBUG_API)
-      printStoreValue(productionSettings);
-
   }
 }
+
 
 /**
  * Update application settings on the backend
  */
 export async function postAppSettings(updatedFields: Partial<AppSettings>): Promise<boolean> {
   console.log('Function: postAppSettings, Method: PUT');
-  // use getStoreValue to get the current value of appSettings
-  let currentSettings = getStoreValue(appSettings);
+  let currentSettings: AppSettings | null = null;
+  appSettings.subscribe((value) => (currentSettings = value))();
+
+  if (!currentSettings) {
+    console.error('❌ Cannot update app settings: No settings available in the store');
+    return false;
+  }
 
   // Merge updated fields into current settings using deepMerge
   const mergedSettings = deepMerge(currentSettings, updatedFields);
@@ -222,7 +204,7 @@ export async function postAppSettings(updatedFields: Partial<AppSettings>): Prom
  * Update production settings on the backend
  */
 export async function postProductionSettings(updatedFields: Partial<ProductionSettings>): Promise<boolean> {
-  // console.log('Function: postProductionSettings, Method: PUT');
+  console.log('Function: postProductionSettings, Method: PUT');
   let currentSettings: ProductionSettings | null = null;
   productionSettings.subscribe((value) => (currentSettings = value))();
 
@@ -317,17 +299,11 @@ export async function fetchSettings(): Promise<boolean> {
   isUpdating.set(true); // Replace loading.set(true)
   error.set(null);
 
-  // if (DEBUG_API) {
-  //   console.log('🔄 Starting: Fetch All Settings');
-  // }
-
   try {
     const results = await Promise.allSettled([
       fetchAppSettings(),
       fetchProductionSettings(),
     ]);
-
-    console.log('Content Received:', results);
 
     // Check if any promises were rejected
     const failedResults = results.filter(r => r.status === 'rejected');
@@ -346,13 +322,10 @@ export async function fetchSettings(): Promise<boolean> {
     if (DEBUG_API) {
       console.log('✅ All settings fetched successfully');
 
-      // Log the current state of stores
-      console.group('📊 Current Store State');
-      // use printStoreValue to show appSettings in console
-      printStoreValue(appSettings);
-      // use printStoreValue to show productionSettings in console
-      printStoreValue(productionSettings);
-      console.groupEnd();
+
+      printStoreVar(appSettings, 'App Settings');
+      printStoreVar(productionSettings, 'Production Settings');
+
     }
 
     return true;
@@ -361,7 +334,7 @@ export async function fetchSettings(): Promise<boolean> {
     error.set(err.message || 'Failed to fetch settings');
     return false;
   } finally {
-    isUpdating.set(false); // Replace loading.set(false)
+    isUpdating.set(false);
   }
 }
 
@@ -382,17 +355,26 @@ export async function shutdownWiFi(): Promise<boolean> {
   ) !== null;
 }
 
+/**
+ * Get the current value of a store variable.
+ * @param store The Svelte store to retrieve the value from.
+ * @returns The current value of the store.
+ */
+export function getStoreVar<T>(store: { subscribe: (run: (value: T) => void) => () => void }): T | null {
+  let value: T | null = null;
+  store.subscribe((v) => (value = v))();
+  return value;
+}
+
+/**
+ * Print the current value of a store variable to the console.
+ * @param store The Svelte store to retrieve the value from.
+ * @param label A label to identify the store in the console output.
+ */
+export function printStoreVar<T>(store: { subscribe: (run: (value: T) => void) => () => void }, label: string): void {
+  const value = getStoreVar(store);
+  console.log(`📊 ${label}:`, value);
+}
+
 // Re-export connectionStatus from connection.ts
 export { connectionStatus } from './connection';
-
-
-export function getStoreValue<T>(store: { subscribe: (callback: (value: T) => void) => () => void }): T {
-  let value: T;
-  const unsubscribe = store.subscribe((v) => (value = v));
-  unsubscribe();
-  return value!;
-}
-
-export function printStoreValue<T>(store: { subscribe: (callback: (value: T) => void) => () => void }): void {
-  console.log(getStoreValue(store));
-}
