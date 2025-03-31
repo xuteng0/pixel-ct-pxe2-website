@@ -4,13 +4,6 @@
 	import { api } from '$lib/api/client';
 	import { connectionStatus, waitForConnection } from '$lib/api/connection';
 
-	// Props
-	export let waitingForReboot: boolean = false;
-	export let onRebootStart: () => void = () => {};
-	export let onRebootComplete: () => void = () => {};
-	export let onError: (message: string) => void = () => {};
-	export let onSuccess: (message: string) => void = () => {};
-
 	// Local state
 	let firmwareFile: FileList | null = null;
 	let isUploading = false;
@@ -19,32 +12,26 @@
 	let showOtaLog = false;
 	let totalFiles = 0;
 	let uploadedFiles = 0;
+
 	let totalBytes = 0;
 	let uploadedBytes = 0;
+
 	let currentFileSize = 0;
 	let currentFileUploaded = 0;
+
 	let currentFileName = '';
-	let preparationProgress = 0; // For tracking progress during preparation steps
-	let preparationWeight = 0.1; // Preparation steps are 10% of total progress
+	let alertMessage: string | null = null; // Internal alert message
+	let alertType: 'success' | 'error' | null = null; // Alert type
+
+	let waitingForReboot = false; // Flag to indicate if waiting for reboot
 
 	// Calculate progress reactively based on bytes
-	$: uploadProgress = totalBytes > 0
-		? Math.round((uploadedBytes / totalBytes) * 100 * (1 - preparationWeight) + preparationProgress * preparationWeight)
-		: preparationProgress;
+	$: uploadProgress = totalBytes > 0 ? Math.round((uploadedBytes / totalBytes) * 100) : 0;
 
 	// Module instances for dynamic imports
 	let JSZip: any = null;
 	let CryptoJS: any = null;
 	let modulesLoaded = false;
-
-	// Generate a random UUID (RFC4122 v4)
-	function generateUUID(): string {
-		return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
-			const r = (Math.random() * 16) | 0;
-			const v = c === 'x' ? r : (r & 0x3) | 0x8;
-			return v.toString(16);
-		});
-	}
 
 	onMount(async () => {
 		try {
@@ -53,12 +40,6 @@
 				logMessage('Warning: Web Crypto API not available');
 				// Create a basic crypto object if it doesn't exist
 				(window as any).crypto = {};
-			}
-
-			// Polyfill for crypto.randomUUID if needed
-			if (!window.crypto.randomUUID) {
-				logMessage('Adding crypto.randomUUID polyfill');
-				window.crypto.randomUUID = generateUUID;
 			}
 
 			// Dynamically import JSZip and CryptoJS
@@ -72,7 +53,7 @@
 			logMessage('ZIP processing modules loaded');
 		} catch (error: any) {
 			logMessage('Error loading required modules: ' + error.message);
-			onError('Failed to load required modules for firmware update processing');
+			showAlert('Failed to load required modules for firmware update processing', 'error');
 		}
 	});
 
@@ -127,7 +108,7 @@
 	async function uploadWebsiteFiles(files: Map<string, Blob>): Promise<void> {
 		uploadedFiles = 0;
 
-			// Calculate websiteFilesSize
+		// Calculate websiteFilesSize
 		let websiteFilesSize = 0;
 		for (const blob of files.values()) {
 			websiteFilesSize += blob.size;
@@ -173,7 +154,7 @@
 		try {
 			// Use the API client for firmware upload
 			const result = await api.uploadFirmware(binary, (percentage) => {
-					// Update based on actual bytes uploaded
+				// Update based on actual bytes uploaded
 				const websiteFilesSize = totalBytes - binary.size;
 				const firmwareBytesUploaded = Math.round((percentage / 100) * binary.size);
 				uploadedBytes = websiteFilesSize + firmwareBytesUploaded;
@@ -209,12 +190,12 @@
 		event.preventDefault();
 
 		if (!firmwareFile || firmwareFile.length === 0) {
-			onError('Please select a firmware file.');
+			showAlert('Please select a firmware file.', 'error');
 			return;
 		}
 
 		if (!modulesLoaded || !JSZip || !CryptoJS) {
-			onError('Required modules are not loaded. Please refresh the page and try again.');
+			showAlert('Required modules are not loaded. Please refresh the page and try again.', 'error');
 			return;
 		}
 
@@ -222,25 +203,18 @@
 		const fileExt = file.name.split('.').pop()?.toLowerCase();
 
 		if (fileExt !== 'zip') {
-			onError('Please select a valid .zip firmware package.');
+			showAlert('Please select a valid .zip firmware package.', 'error');
 			return;
 		}
 
 		isUploading = true;
 		uploadProgress = 0;
-		preparationProgress = 0;
-
-		// Define total preparation steps
-		const totalPrepSteps = 3;
-		let currentPrepStep = 0;
 
 		logMessage(`Starting OTA update with file: ${file.name}`);
 
 		try {
 			// Step 1: Unzip the outer ZIP file
 			logMessage('Extracting outer ZIP file...');
-			currentPrepStep++;
-			updatePreparationProgress(currentPrepStep, totalPrepSteps);
 
 			const outerZip = await new JSZip().loadAsync(file);
 
@@ -264,8 +238,6 @@
 
 			// Step 2: Read checksums and verify inner ZIP
 			logMessage('Verifying package integrity...');
-			currentPrepStep++;
-			updatePreparationProgress(currentPrepStep, totalPrepSteps);
 
 			const checksums = await readChecksumFile(await checksumFile);
 			const innerZipBlob = await innerZipFile;
@@ -280,12 +252,9 @@
 			}
 
 			logMessage('Checksum verification successful');
-			uploadProgress = 20;
 
 			// Step 3: Extract inner ZIP
 			logMessage('Extracting inner ZIP file...');
-			currentPrepStep++;
-			updatePreparationProgress(currentPrepStep, totalPrepSteps);
 
 			const innerZip = await new JSZip().loadAsync(innerZipBlob);
 
@@ -331,8 +300,6 @@
 			totalFiles = websiteFiles.size + 1; // +1 for firmware binary
 			uploadedFiles = 0;
 
-			uploadProgress = 30;
-
 			// Step 4: Upload website files
 			await uploadWebsiteFiles(websiteFiles);
 
@@ -344,19 +311,16 @@
 
 			// Success!
 			logMessage('Firmware package uploaded successfully. Device is updating...');
-			onSuccess('Firmware package uploaded successfully. Device will reboot shortly.');
+			showAlert('Firmware package uploaded successfully. Device will reboot shortly.', 'success');
 
 			// Signal that we're waiting for reboot
-			onRebootStart();
+			waitingForReboot = true;
 
-			// Wait for device to reboot
+			// Use the rebootDevice API to handle reboot
 			logMessage('Waiting for device to reboot...');
+			const rebootResult = await api.rebootDevice();
 
-			// Reset upload state
-			isUploading = false;
-
-			// Wait shorter time before starting reconnection attempts
-			setTimeout(async () => {
+			if (rebootResult.success) {
 				const reconnected = await waitForConnection(
 					15, // More attempts for full update
 					2000, // 2 seconds between attempts
@@ -366,21 +330,25 @@
 				);
 
 				if (reconnected) {
-					onSuccess('Firmware update completed successfully!');
+					showAlert('Firmware update completed successfully!', 'success');
 					logMessage('Device reconnected successfully after firmware update.');
-					onRebootComplete();
 				} else {
-					onError(
-						'Failed to reconnect after firmware update. The device may still be updating. Please refresh the page in a few minutes.'
+					showAlert(
+						'Failed to reconnect after firmware update. The device may still be updating. Please refresh the page in a few minutes.',
+						'error'
 					);
 					logMessage('Failed to reconnect after maximum attempts.');
-					onRebootComplete();
 				}
-			}, 10000); // Wait 10 seconds before attempting reconnection
+			} else {
+				showAlert('Device reboot failed. Please try again.', 'error');
+				logMessage('Device reboot failed.');
+			}
+
+			waitingForReboot = false;
 		} catch (err: any) {
 			logMessage(`Error: ${err.message}`);
-			onError(err.message || 'Error during firmware update');
-			isUploading = false;
+			showAlert(err.message || 'Error during firmware update', 'error');
+			waitingForReboot = false;
 		}
 	}
 
@@ -428,15 +396,27 @@
 		return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 	}
 
-	// Function to update preparation progress
-	function updatePreparationProgress(step: number, totalSteps: number): void {
-		preparationProgress = Math.round((step / totalSteps) * 100);
+	// Function to show alert
+	function showAlert(message: string, type: 'success' | 'error') {
+		alertMessage = message;
+		alertType = type;
+		setTimeout(() => {
+			alertMessage = null;
+			alertType = null;
+		}, 5000); // Auto-hide after 5 seconds
 	}
 </script>
 
 <section class="card shadow-sm p-3 mb-5 bg-body rounded">
 	<div class="card-body">
 		<h2 class="card-title">Firmware Update</h2>
+
+		<!-- Alert section -->
+		{#if alertMessage}
+			<div class="alert {alertType === 'success' ? 'alert-success' : 'alert-danger'}" role="alert">
+				{alertMessage}
+			</div>
+		{/if}
 
 		<div class="mb-3">
 			<div class="alert alert-info" role="alert">
@@ -611,5 +591,17 @@
 	.btn-primary:hover:not(:disabled) {
 		background-color: #00897b;
 		border-color: #00897b;
+	}
+
+	.alert-success {
+		color: #155724;
+		background-color: #d4edda;
+		border-color: #c3e6cb;
+	}
+
+	.alert-danger {
+		color: #721c24;
+		background-color: #f8d7da;
+		border-color: #f5c6cb;
 	}
 </style>

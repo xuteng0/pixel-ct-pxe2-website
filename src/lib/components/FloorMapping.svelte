@@ -286,7 +286,7 @@
 						></span>
 						Updating...
 					{:else}
-						Save Floor Labels
+						Update Floor Mapping
 					{/if}
 				</button>
 			</div>
@@ -295,6 +295,10 @@
 </section>
 
 <style>
+	h2 {
+		color: #00bfb3;
+	}
+
 	/* Button effect */
 	.button-effect {
 		transition: all 0.3s ease;

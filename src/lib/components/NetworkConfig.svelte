@@ -1,16 +1,19 @@
+<!--  src/lib/components/NetworkConfig.svelte -->
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { connectionStatus, fetchSettings, isUpdating } from '$lib/api/store';
+	import { connectionStatus, fetchSettings, isUpdating, postAppSettings } from '$lib/api/store';
 	import EthernetConfig from './EthernetConfig.svelte';
 	import WifiConfig from './WifiConfig.svelte';
+	import Alert from './Alert.svelte'; // Import Alert component
 
-	// Props
+	let ethRef: InstanceType<typeof EthernetConfig> | null = null;
+	let wifiRef: InstanceType<typeof WifiConfig> | null = null;
+
+	// Local state for alerts
+	let alertMessage: string | null = null;
+	let alertType: 'success' | 'danger' | 'warning' | 'info' | undefined = undefined;
 
 	$: updating = $isUpdating; // Subscribe to the global isUpdating store
-
-	// References to child components
-	let ethernetConfigRef: EthernetConfig;
-	let wifiConfigRef: WifiConfig;
 
 	// Function to trigger updates in child components
 	async function handleUpdateSettings() {
@@ -18,10 +21,16 @@
 
 		try {
 			// Trigger update functions in both child components
-			await Promise.all([ethernetConfigRef?.updateSettings(), wifiConfigRef?.updateSettings()]);
+			ethRef?.syncToStore();
+			wifiRef?.syncToStore();
+			await postAppSettings();
 
+			alertMessage = 'Network settings updated successfully';
+			alertType = 'success';
 		} catch (err: any) {
 			console.error('Error updating settings:', err);
+			alertMessage = err.message || 'Failed to update network settings';
+			alertType = 'danger'; // Use 'danger' instead of 'error'
 		}
 	}
 
@@ -34,6 +43,8 @@
 			}
 		} catch (error) {
 			console.error('Error loading network settings:', error);
+			alertMessage = 'Failed to load network settings';
+			alertType = 'danger'; // Use 'danger' instead of 'error'
 		}
 	});
 </script>
@@ -41,6 +52,11 @@
 <section class="card shadow-sm p-3 mb-4 bg-body rounded">
 	<div class="card-body">
 		<h2 class="card-title">Network Settings</h2>
+
+		<!-- Alert Component -->
+		{#if alertMessage}
+			<Alert type={alertType} message={alertMessage} on:close={() => (alertMessage = null)} />
+		{/if}
 
 		{#if $isUpdating}
 			<div class="d-flex justify-content-center my-4">
@@ -52,10 +68,10 @@
 			<form on:submit|preventDefault={handleUpdateSettings}>
 				<fieldset disabled={updating}>
 					<!-- Ethernet Settings Component -->
-					<EthernetConfig bind:this={ethernetConfigRef} />
+					<EthernetConfig bind:this={ethRef} />
 
 					<!-- WiFi Settings Component -->
-					<WifiConfig bind:this={wifiConfigRef} />
+					<WifiConfig bind:this={wifiRef} />
 				</fieldset>
 
 				<!-- Update Button -->
@@ -80,6 +96,10 @@
 </section>
 
 <style>
+	h2 {
+		color: #00bfb3;
+	}
+
 	/* Button effect - matching DeviceInfo.svelte style */
 	.button-effect {
 		transition: all 0.3s ease;

@@ -14,17 +14,18 @@ export interface NetworkSettings {
     eth_gateway: string;
     eth_netmask: string;
     eth_multicast_ip: string;
-    eth_dhcp: boolean;
-    wifi_ip: string;
-    wifi_gateway: string;
-    wifi_netmask: string;
+    eth_multicast_port: string;
+    eth_dhcp: string; // "true" or "false"
+    wifi_ip?: string;
+    wifi_gateway?: string;
+    wifi_netmask?: string;
 }
 
 export interface MappingSettings {
     msgs: number[][];
     msg_opts: string[];
     floor_labels: string[];
-    btn_labels: any[];
+    btn_labels: string[];
     btn_opts: string[];
     device_loc_sel: string;
     device_loc_opts: string[];
@@ -47,10 +48,10 @@ export interface AppSettings {
  * Production settings interface
  */
 export interface ProductionSettings {
-    SN: string;           // Serial Number
-    MAC_ETH: string;      // Ethernet MAC Address
-    MAC_WIFI: string;     // WiFi MAC Address
-    FV: string;          // Firmware Version
+    sn: string;           // Serial Number
+    eth_mac: string;      // Ethernet MAC Address
+    wifi_mac: string;     // WiFi MAC Address
+    fv: string;           // Firmware Version
 }
 
 /**

@@ -51,7 +51,7 @@
 	function getPageTitle(path: string): string {
 		switch (path) {
 			case '/':
-				return 'CT-PX2E Encoder';
+				return 'CT-PX2E Home';
 			case '/config':
 				return 'CT-PX2E Configuration';
 			case '/monitor':

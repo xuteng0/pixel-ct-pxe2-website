@@ -156,27 +156,22 @@ async function fetchProductionSettings(): Promise<void> {
   if (prod_result !== null && fv_result !== null) {
     console.log('Content Received:', prod_result, fv_result);
     const transformedResult: ProductionSettings = {
-      SN: prod_result.sn || '',
-      MAC_ETH: prod_result.eth_mac || '',
-      MAC_WIFI: prod_result.wifi_mac || '',
-      FV: fv_result.fv || ''
+      sn: prod_result.sn || '',
+      eth_mac: prod_result.eth_mac || '',
+      wifi_mac: prod_result.wifi_mac || '',
+      fv: fv_result.fv || ''
     };
 
     productionSettings.set(transformedResult);
   }
 }
 
-
-/**
- * Update application settings on the backend
- */
-export async function postAppSettings(updatedFields: Partial<AppSettings>): Promise<boolean> {
-  console.log('Function: postAppSettings, Method: PUT');
-  let currentSettings: AppSettings | null = null;
-  appSettings.subscribe((value) => (currentSettings = value))();
+export function syncAppSettings(updatedFields: Partial<AppSettings>): boolean {
+  console.log('Function: syncAppSettings');
+  const currentSettings = getStoreVar(appSettings);
 
   if (!currentSettings) {
-    console.error('❌ Cannot update app settings: No settings available in the store');
+    console.error('❌ Cannot sync app settings: No settings available in the store');
     return false;
   }
 
@@ -184,52 +179,87 @@ export async function postAppSettings(updatedFields: Partial<AppSettings>): Prom
   const mergedSettings = deepMerge(currentSettings, updatedFields);
 
   // Log the request data
-  prettyPrintJSON(mergedSettings, 'Request: Update App Settings');
-  console.log('Content Sent:', mergedSettings);
+  prettyPrintJSON(mergedSettings, 'Sync App Settings');
+
+  appSettings.set(mergedSettings);
+  return true;
+}
+
+/**
+ * Update application settings on the backend
+ */
+export async function postAppSettings(updatedFields?: Partial<AppSettings>): Promise<boolean> {
+  console.log('Function: postAppSettings, Method: PUT');
+
+  // Only sync if updatedFields is provided
+  if (updatedFields !== undefined) {
+    if (syncAppSettings(updatedFields) === false) {
+      console.error('❌ Cannot update app settings: No settings available in the store');
+      return false;
+    }
+  }
+
+  // Get the current settings after synchronization
+  const currentSettings = getStoreVar(appSettings);
+
+  // Check if settings are available before making the API call
+  if (!currentSettings) {
+    console.error('❌ Cannot make API call: No settings available in the store');
+    return false;
+  }
 
   const success = await safeApiCall(
-    () => api.postAppSettings(mergedSettings),
+    () => api.postAppSettings(currentSettings),
     'Failed to update application settings',
     'Update App Settings'
   );
 
-  if (success !== null) {
-    appSettings.set(mergedSettings);
+  return success !== null;
+}
+
+export function syncProductionSettings(updatedFields: Partial<ProductionSettings>): boolean {
+  console.log('Function: syncProductionSettings');
+  const currentSettings = getStoreVar(productionSettings);
+
+  if (!currentSettings) {
+    console.error('❌ Cannot sync production settings: No settings available in the store');
+    return false;
   }
 
-  return success !== null;
+  // Merge updated fields into current settings using deepMerge
+  const mergedSettings = deepMerge(currentSettings, updatedFields);
+
+  // Log the request data
+  prettyPrintJSON(mergedSettings, 'Sync Production Settings');
+
+  productionSettings.set(mergedSettings);
+  return true;
 }
 
 /**
  * Update production settings on the backend
  */
-export async function postProductionSettings(updatedFields: Partial<ProductionSettings>): Promise<boolean> {
+export async function postProductionSettings(updatedFields?: Partial<ProductionSettings>): Promise<boolean> {
   console.log('Function: postProductionSettings, Method: PUT');
-  let currentSettings: ProductionSettings | null = null;
-  productionSettings.subscribe((value) => (currentSettings = value))();
-
-  if (!currentSettings) {
-    console.error('❌ Cannot update production settings: No settings available in the store');
-    return false;
+  // Only sync if updatedFields is provided
+  if (updatedFields !== undefined) {
+    if (syncProductionSettings(updatedFields) === false) {
+      console.error('❌ Cannot update production settings: No settings available in the store');
+      return false;
+    }
   }
 
-  // Merge updated fields into current settings using deepMerge
-  const mergedSettings = deepMerge(currentSettings, updatedFields);
+  const currentSettings = getStoreVar(productionSettings);
 
-  // Log the request data
-  prettyPrintJSON(mergedSettings, 'Request: Update Production Settings');
-  console.log('Content Sent:', mergedSettings);
-
+  if (!currentSettings) {
+    console.error('❌ Cannot make API call: No settings available in the store');
+    return false;
+  }
   const success = await safeApiCall(
-    () => api.postProductionSettings(mergedSettings),
+    () => api.postProductionSettings(currentSettings),
     'Failed to update production settings',
     'Update Production Settings'
   );
-
-  if (success !== null) {
-    productionSettings.set(mergedSettings);
-  }
-
   return success !== null;
 }
 

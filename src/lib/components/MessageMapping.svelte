@@ -1,193 +1,219 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import Select from 'svelte-select';
-	import { appSettings, postAppSettings, isUpdating } from '$lib/api/store';
-	import type { AppSettings, MappingSettings } from '$lib/api/types';
+	import { onMount } from 'svelte';
+	import { appSettings, connectionStatus, isUpdating, postAppSettings } from '$lib/api/store';
+	import type { AppSettings } from '$lib/api/types';
+
+	const ROW_COUNT = 16;
 
 	interface MessageItem {
-		value: string;
+		value: number;
 		label: string;
-		index: number;
-		selectable?: boolean;
+		selectable: boolean;
 	}
 
-	interface Row {
-		id: number;
-		selection: MessageItem[];
+	interface SelectEvent {
+		detail: MessageItem | MessageItem[];
 	}
 
-	let messageSelections: number[][] = [];
+	// Type for array of arrays of selected message indices
+	// where the outer array index represents the row (0-indexed)
+	type SelectedMessageIndices = number[][];
+
+	// Track selected indices for each row
+	let selectedIndices: SelectedMessageIndices = Array(ROW_COUNT)
+		.fill(null)
+		.map(() => []);
+
+	// Create message items with selectable state
 	let messageItems: MessageItem[] = [];
+	let messageOptions: string[] = [];
 
-	// Reactive statement for messageItems
-	$: if ($appSettings?.mappings?.msg_opts) {
-		messageItems = $appSettings.mappings.msg_opts.map((label, index) => ({
-			value: label.toLowerCase().replace(/\s+/g, '_'),
-			label: label,
-			index: index
-		}));
-	}
-
+	// Load message options, msg_opts, and msgs from the store on mount
 	onMount(() => {
-		if ($appSettings?.mappings?.msgs) {
-			messageSelections = [...$appSettings.mappings.msgs];
-		}
+		const unsubscribe = appSettings.subscribe((settings) => {
+			if (settings?.mappings?.msg_opts && settings?.mappings?.msgs) {
+				messageOptions = settings.mappings.msg_opts;
+				console.info('Message options:', messageOptions);
+
+				// Ensure selectedIndices has ROW_COUNT rows, filling missing rows with empty arrays
+				selectedIndices = Array.from(
+					{ length: ROW_COUNT },
+					(_, i) => settings.mappings.msgs[i] || []
+				);
+				console.info('Selected indices:', selectedIndices);
+
+				messageItems = messageOptions.map((option, index) => {
+					return {
+						value: index,
+						label: option,
+						selectable: !selectedIndices.flat().includes(index) // Fix: Flatten selectedIndices to check all rows
+					};
+				});
+
+				console.info('Message items:', messageItems);
+			}
+		});
+
+		return unsubscribe;
 	});
 
-	// Fix the number of rows to 11
-	const fixedRows = 11;
-	let rows: Row[] = Array.from({ length: fixedRows }, (_, i) => ({ id: i + 1, selection: [] }));
+	$: selectableItems = messageItems.filter((item) => item.selectable);
+	$: rows = Array.from({ length: ROW_COUNT }, (_, i) => i + 1);
 
-	// Form state
-	let formData: { mappings?: { id: number; selections: string[] }[] } = {};
+	/**
+	 * Handles selection of a message item for a specific row
+	 */
+	function handleSelect(event: SelectEvent, rowIndex: number): void {
+		const selected = event.detail as MessageItem;
+		const arrayIndex = rowIndex - 1;
+		// print selected item
+		console.log('handleSelect, Selected item:', selected);
+		// print index
+		console.log('handleSelect, Selected index:', arrayIndex);
 
-	// Function to get available items for a specific row
-	function getAvailableItems(rowId: number): MessageItem[] {
-		// Get all selected items from other rows
-		const selectedInOtherRows = rows
-			.filter((r) => r.id !== rowId)
-			.flatMap((r) => r.selection)
-			.map((item) => item.value);
+		// Mark the selected item as not selectable anymore
+		messageItems = messageItems.map((item) =>
+			item.value === selected.value ? { ...item, selectable: false } : item
+		);
 
-		// Return items that aren't selected in other rows
-		return messageItems.map((item) => ({
-			...item,
-			selectable: !selectedInOtherRows.includes(item.value)
-		}));
+		// Add the selected value to the appropriate row (convert from 1-indexed to 0-indexed)
+		selectedIndices[arrayIndex] = [...selectedIndices[arrayIndex], selected.value];
 	}
 
-	// Function to handle selection change
-	function handleSelect(event: CustomEvent<MessageItem>, rowId: number): void {
-		// Find and update the row with the selection
-		const rowIndex = rows.findIndex((r) => r.id === rowId);
-		if (rowIndex !== -1) {
-			// For multi-select, event.detail is the currently selected item
-			if (!Array.isArray(rows[rowIndex].selection)) {
-				rows[rowIndex].selection = [];
-			}
+	/**
+	 * Handles clearing of selected message items for a specific row
+	 */
+	function handleClear(event: SelectEvent, rowIndex: number): void {
+		const cleared = event.detail;
+		const arrayIndex = rowIndex - 1;
+		// print cleared item
+		console.log('handleClear, Cleared item:', cleared);
+		// print index
+		console.log('handleClear, Cleared index:', arrayIndex);
 
-			// Add the selected item to our array if it doesn't exist already
-			const exists = rows[rowIndex].selection.some((item) => item.value === event.detail.value);
-			if (!exists) {
-				rows[rowIndex].selection = [...rows[rowIndex].selection, event.detail];
-			}
+		if (Array.isArray(cleared)) {
+			// Multiple items cleared
+			const clearedValues = cleared.map((item) => item.value);
 
-			// Force Svelte to update
-			rows = rows.slice();
+			// Make all cleared items selectable again
+			messageItems = messageItems.map((item) =>
+				clearedValues.includes(item.value) ? { ...item, selectable: true } : item
+			);
+
+			// Remove all cleared indices from the current row
+			selectedIndices[arrayIndex] = selectedIndices[arrayIndex].filter(
+				(idx) => !clearedValues.includes(idx)
+			);
+		} else if (cleared) {
+			// Single item cleared
+			messageItems = messageItems.map((item) =>
+				item.value === cleared.value ? { ...item, selectable: true } : item
+			);
+
+			// Remove the cleared index from the current row
+			selectedIndices[arrayIndex] = selectedIndices[arrayIndex].filter(
+				(idx) => idx !== cleared.value
+			);
 		}
 	}
 
-	// Function to handle clearing selections
-	function handleClear(rowId: number): void {
-		const rowIndex = rows.findIndex((r) => r.id === rowId);
-		if (rowIndex !== -1) {
-			rows[rowIndex].selection = [];
-			rows = rows.slice();
+	/**
+	 * Handles the update button click
+	 */
+	function handleUpdate(): void {
+		console.log('Updated selected indices:', selectedIndices);
+		const curentSettings = $appSettings;
+		if (!curentSettings) {
+			console.error('No current settings available');
+			return;
 		}
-	}
 
-	async function updateMessageMapping(): Promise<void> {
-		// Get the data in the required format: array of number arrays
-		// where numbers represent message index starting from 0
-		const messageArrays = rows
-			.filter((row) => row.selection.length > 0)
-			.map((row) => {
-				// Extract the original index for each selected item
-				return row.selection.map((item) => item.index);
-			});
-
-		// Store the formatted data for display
-		formData = {
-			mappings: rows
-				.filter((row) => row.selection.length > 0)
-				.map((row) => ({
-					id: row.id,
-					selections: row.selection.map((s) => s.label)
-				}))
+		const updatedFields: Partial<AppSettings> = {
+			mappings: {
+				...curentSettings.mappings,
+				msgs: selectedIndices
+			}
 		};
 
-		// Log the array of number arrays format
-		console.info('Message mappings:');
-		console.log(JSON.stringify(messageArrays));
-
-		try {
-			// Call the postAppSettings API to update the backend
-			const success = await postAppSettings({ mappings: { msgs: messageArrays } });
-			if (success) {
-				console.info('Message mappings updated successfully.');
-			} else {
-				console.warn('Failed to update message mappings.');
-			}
-		} catch (error) {
-			console.error('Error updating message mappings:', error);
-		} finally {
-		}
+		postAppSettings(updatedFields)
+			.then((success) => {
+				if (success) {
+					console.log('Settings updated successfully');
+				} else {
+					console.error('Failed to update settings');
+				}
+			})
+			.catch((error) => {
+				console.error('Error updating settings:', error);
+			});
 	}
 </script>
 
-<div class="card shadow-sm p-3 mb-4 bg-body rounded">
+<section class="card shadow-sm p-3 mb-4 bg-body rounded">
 	<div class="card-body">
 		<h2 class="card-title">Message Mapping</h2>
 
-		<div class="alert alert-info mb-3">
-			<small
-				>'Select message types to map to specific functions. Each message type can only be used
-				once. Selecting a message type will add a new row for additional mappings.';
-			</small>
-		</div>
-
-		<form on:submit|preventDefault={updateMessageMapping}>
-			<fieldset disabled={$isUpdating}>
+		<form on:submit|preventDefault={handleUpdate}>
+			<fieldset disabled={$isUpdating || $connectionStatus !== 'connected'}>
 				<div class="mb-4 {$isUpdating ? 'opacity-50' : ''}">
-					<div class="table-responsive">
-						<table class="table table-sm table-hover">
-							<thead class="table-light">
-								<tr class="text-center">
-									<th style="width: 60px">Index</th>
-									<th>Message Names</th>
+					<table class="table">
+						<thead>
+							<tr>
+								<th class="col-1">#</th>
+								<th class="col-11">Message Selection</th>
+							</tr>
+						</thead>
+						<tbody>
+							{#each rows as index}
+								<tr>
+									<td class="fw-bold">{index}</td>
+									<td>
+										<Select
+											items={selectableItems}
+											multiple={true}
+											value={selectedIndices[index - 1]
+												.map((val) => messageItems.find((item) => item.value === val))
+												.filter(Boolean)}
+											on:select={(e) => handleSelect(e, index)}
+											on:clear={(e) => handleClear(e, index)}
+											placeholder="Select a message"
+										/>
+									</td>
 								</tr>
-							</thead>
-							<tbody>
-								{#each rows as row (row.id)}
-									<tr class="border-bottom">
-										<td class="align-middle text-center">{row.id}</td>
-										<td>
-											<div class="select-container">
-												<Select
-													items={getAvailableItems(row.id)}
-													on:select={(e) => handleSelect(e, row.id)}
-													on:clear={() => handleClear(row.id)}
-													selectedValue={row.selection}
-													multiple={true}
-													placeholder="Select message types..."
-												/>
-											</div>
-										</td>
-									</tr>
-								{/each}
-							</tbody>
-						</table>
-					</div>
-				</div>
+							{/each}
+						</tbody>
+					</table>
 
-				<!-- Update Button -->
-				<div class="d-grid gap-2 mt-4">
-					<button type="submit" class="btn btn-primary button-effect" disabled={$isUpdating}>
-						{#if $isUpdating}
-							<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"
-							></span>
-							Updating...
-						{:else}
-							Update Mapping
-						{/if}
-					</button>
+					<div class="d-grid gap-2 mt-4">
+						<button
+							type="submit"
+							class="btn btn-primary button-effect"
+							disabled={$isUpdating || $connectionStatus !== 'connected'}
+						>
+							Update Message Mapping
+						</button>
+					</div>
 				</div>
 			</fieldset>
 		</form>
+
+		<!-- <div class="card mt-3">
+			<div class="card-header">
+				<h5 class="mb-0">Selected Message Indices. for dev only</h5>
+			</div>
+			<div class="card-body p-2">
+				<pre class="selected-indices">{JSON.stringify(selectedIndices, null, 2)}</pre>
+			</div>
+		</div> -->
 	</div>
-</div>
+</section>
 
 <style>
+	h2 {
+		color: #00bfb3;
+	}
+
 	/* Button effect */
 	.button-effect {
 		transition: all 0.3s ease;
@@ -201,36 +227,5 @@
 	.button-effect:active:not(:disabled) {
 		transform: translateY(0);
 		box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-	}
-
-	/* Custom styles for svelte-select */
-	:global(.selectContainer) {
-		border: 1px solid #ced4da;
-		border-radius: 0.25rem;
-	}
-
-	:global(.multiSelectItem) {
-		background: #0d6efd;
-		color: white;
-		margin: 0.1rem;
-		padding: 0.2rem 0.6rem;
-		border-radius: 0.25rem;
-	}
-
-	:global(.selectContainer:focus-within) {
-		border-color: #86b7fe;
-		box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.25);
-	}
-
-	/* Override to ensure dropdown is properly positioned */
-	.select-container {
-		position: relative;
-	}
-
-	:global(.listContainer) {
-		position: absolute;
-		z-index: 1000;
-		max-height: 300px;
-		min-width: 300px;
 	}
 </style>
