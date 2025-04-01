@@ -81,7 +81,12 @@
 	};
 
 	// Call syncFromStore on component mount
-	onMount(() => {
+	onMount(async () => {
+		while (!$appSettings) {
+			// wait for appSettings to be available
+			console.warn(`WiFiConfig: Waiting for appSettings to be available...`);
+			await new Promise((resolve) => setTimeout(resolve, 500)); // Inline delay
+		}
 		syncFromStore();
 	});
 </script>

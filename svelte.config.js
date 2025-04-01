@@ -27,7 +27,12 @@ const config = {
 		},
 
 		// Customize how assets are handled
-		inlineStyleThreshold: 0 // Don't inline styles to keep files separate
+		inlineStyleThreshold: 0, // Don't inline styles to keep files separate
+
+		// Set router to use hash-based routing instead of disabling it
+		router: {
+			type: 'hash'
+		}
 	}
 };
 

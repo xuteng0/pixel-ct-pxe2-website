@@ -2,7 +2,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { appSettings, productionSettings, syncAppSettings } from '$lib/api/store';
-	import type { AppSettings, NetworkSettings, PixelEthernetSettings } from '$lib/api/types';
+	import type { AppSettings } from '$lib/api/types';
 
 	// Local state derived from stores
 	let eth_ip: string = '';
@@ -26,7 +26,7 @@
 			let eth_dhcp_str = settings?.network?.eth_dhcp;
 			eth_dhcp_bool = eth_dhcp_str === 'true';
 		}
-		eth_mac = $productionSettings?.MAC_ETH || '';
+		eth_mac = $productionSettings?.eth_mac || '';
 	}
 
 	export function syncToStore(): boolean {
@@ -52,14 +52,21 @@
 		return syncAppSettings(updatedFields);
 	}
 
-	onMount(() => {
+	onMount(async () => {
+		while (!$appSettings) {
+			// wait for appSettings to be available
+			console.warn(`EthernetConfig: Waiting for appSettings to be available...`);
+			await new Promise((resolve) => setTimeout(resolve, 500)); // Inline delay
+		}
+
 		syncFromStore();
 	});
 
 	// Input change handlers with console logging
 	const logFieldChange = (field: string, value: string) => {
-		console.log(`${field} changed:`, value);
+		// console.log(`${field} changed:`, value);
 	};
+
 </script>
 
 <div class="mb-4">

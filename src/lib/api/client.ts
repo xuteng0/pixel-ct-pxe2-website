@@ -36,7 +36,7 @@ async function get<T>(url: string): Promise<T> {
     try {
       return JSON.parse(text) as T;
     } catch (e) {
-      console.warn('Response is not valid JSON:', text);
+      // console.warn('Response is not valid JSON:', text);
       return text as unknown as T;
     }
   } catch (error) {

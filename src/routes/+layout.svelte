@@ -1,9 +1,8 @@
 <!-- src/routes/+layout.svelte -->
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
-	import { page } from '$app/stores';
-	import { connectionStatus } from '$lib/api/connection';
-	import { startConnectionMonitoring } from '$lib/api/connection';
+	import { connectionStatus, startConnectionMonitoring } from '$lib/api/connection';
+	import { fetchSettings } from '$lib/api/store';
 
 	// Import Bootstrap CSS and icons
 	import 'bootstrap/dist/css/bootstrap.min.css';
@@ -11,13 +10,24 @@
 
 	// Connection monitoring handler
 	let stopConnectionMonitoring: (() => void) | null = null;
+	let currentPath: string = '';
+	$: pageTitle = getPageTitle(currentPath);
 
 	// Initialize Bootstrap JS and connection monitoring
 	onMount(() => {
 		import('bootstrap/dist/js/bootstrap.bundle.min.js');
 
-		// Start connection monitoring (which includes initial check)
-		stopConnectionMonitoring = startConnectionMonitoring(15000); // Check every 15 seconds instead of 10
+		stopConnectionMonitoring = startConnectionMonitoring(10000);
+
+		fetchSettings(); // Fetch settings on mount
+
+		// Handle initial hash route
+		updateCurrentHash();
+
+		// Handle direct access to routes other than home
+		if (!window.location.hash) {
+			window.location.hash = '/';
+		}
 	});
 
 	// Clean up on destroy
@@ -27,7 +37,18 @@
 		}
 	});
 
+	// Handle hash changes
+	function updateCurrentHash(href?: string) {
+		currentPath = href ? href.replace('#', '') : '/';
+		// console.log('Hash changed to:', currentPath);
+	}
+
 	// Compute connection display properties
+	// $: {
+	// 	console.log('currentPath changed:', currentPath);
+	// 	console.log('Page title:', pageTitle);
+	// }
+
 	$: connectionStatusClass =
 		$connectionStatus === 'connected'
 			? 'text-success'
@@ -42,36 +63,36 @@
 				? 'Connecting...'
 				: 'Disconnected';
 
-	// Get current path for active link styling
-	$: path = $page.url.pathname;
-
 	// Get page title based on path
-	$: pageTitle = getPageTitle(path);
 
 	function getPageTitle(path: string): string {
 		switch (path) {
 			case '/':
-				return 'CT-PX2E Home';
+				return 'Home';
 			case '/config':
-				return 'CT-PX2E Configuration';
+				return 'Configuration';
 			case '/monitor':
-				return 'CT-PX2E Monitor';
+				return 'Monitor';
 			case '/production':
-				return 'CT-PX2E Production';
+				return 'Production';
 			default:
 				return 'CT-PX2E Encoder';
 		}
 	}
 </script>
 
-<div class="d-flex flex-column min-vh-100">
+<svelte:head>
+	<title>Svelte-App</title>
+</svelte:head>
+
+<!-- Header Section -->
+<header>
 	<nav class="navbar navbar-expand-lg sticky-top navbar-dark bg-dark">
 		<div class="container-fluid">
-			<a class="navbar-brand" href="/">
+			<a class="navbar-brand" href="/#/">
 				<img src="/favicon.ico" alt="logo" class="me-2 ms-3" height="32" />
 				<span>CT-PX2E Encoder</span>
 			</a>
-
 			<button
 				class="navbar-toggler"
 				type="button"
@@ -83,41 +104,52 @@
 			>
 				<span class="navbar-toggler-icon"></span>
 			</button>
-
 			<div class="collapse navbar-collapse" id="navbarNav">
 				<ul class="navbar-nav ms-auto">
 					<li class="nav-item">
 						<a
-							class="nav-link {path === '/' ? 'active' : ''}"
-							href="/"
-							aria-current={path === '/' ? 'page' : undefined}
+							class="nav-link {currentPath === '/' ? 'active' : ''}"
+							href="/#/"
+							aria-current={currentPath === '/' ? 'page' : undefined}
+							on:click={() => {
+								updateCurrentHash('/');
+							}}
 						>
 							Home
 						</a>
 					</li>
 					<li class="nav-item">
 						<a
-							class="nav-link {path === '/config' ? 'active' : ''}"
-							href="/config"
-							aria-current={path === '/config' ? 'page' : undefined}
+							class="nav-link {currentPath === '/config' ? 'active' : ''}"
+							href="/#/config"
+							aria-current={currentPath === '/config' ? 'page' : undefined}
+							on:click={() => {
+								updateCurrentHash('/config');
+							}}
 						>
 							Configuration
 						</a>
 					</li>
 					<li class="nav-item">
 						<a
-							class="nav-link {path === '/monitor' ? 'active' : ''}"
-							href="/monitor"
-							aria-current={path === '/monitor' ? 'page' : undefined}
+							class="nav-link {currentPath === '/monitor' ? 'active' : ''}"
+							href="/#/monitor"
+							aria-current={currentPath === '/monitor' ? 'page' : undefined}
+							on:click={() => {
+								updateCurrentHash('/monitor');
+							}}
 						>
 							Monitor
 						</a>
 					</li>
 					<li class="nav-item">
 						<a
-							class="nav-link {path === '/production' ? 'active' : ''}"
-							href="/production"
-							aria-current={path === '/production' ? 'page' : undefined}
+							class="nav-link {currentPath === '/production' ? 'active' : ''}"
+							href="/#/production"
+							aria-current={currentPath === '/production' ? 'page' : undefined}
+							on:click={() => {
+								updateCurrentHash('/production');
+							}}
 						>
 							Production
 						</a>
@@ -126,38 +158,40 @@
 			</div>
 		</div>
 	</nav>
+</header>
 
-	<main class="container flex-grow-1 my-4">
-		<!-- Common page header with title and connection status -->
-		<header id="header" class="text-center mb-4">
-			<h1>{pageTitle}</h1>
-			<div class="text-muted connection-status">
-				<small>
-					Network Status:
-					<span class={connectionStatusClass}>
-						<!-- Use emoji instead of icons -->
-						{#if $connectionStatus === 'connected'}
-							🟢
-						{:else if $connectionStatus === 'connecting'}
-							🟠
-						{:else}
-							🔴
-						{/if}
-						{connectionStatusText}
-					</span>
-				</small>
-			</div>
-			<hr />
-		</header>
+<!-- Main Section -->
+<main class="container flex-grow-1 my-4">
+	<!-- Common page header with title and connection status -->
+	<header id="header" class="text-center mb-4">
+		<h1>{pageTitle}</h1>
+		<div class="text-muted connection-status">
+			<small>
+				Network Status:
+				<span class={connectionStatusClass}>
+					<!-- Use emoji instead of icons -->
+					{#if $connectionStatus === 'connected'}
+						🟢
+					{:else if $connectionStatus === 'connecting'}
+						🟠
+					{:else}
+						🔴
+					{/if}
+					{connectionStatusText}
+				</span>
+			</small>
+		</div>
+		<hr />
+	</header>
 
-		<slot />
-	</main>
+	<slot />
+</main>
 
-	<footer>
-		&copy; {new Date().getFullYear()}
-		<a href="http://www.pixeltechnologies.com.au" target="_blank"> Pixel Technologies </a>
-	</footer>
-</div>
+<!-- Footer Section -->
+<footer>
+	&copy; {new Date().getFullYear()}
+	<a href="http://www.pixeltechnologies.com.au" target="_blank"> Pixel Technologies </a>
+</footer>
 
 <style>
 	/* Component-specific styles for footer */

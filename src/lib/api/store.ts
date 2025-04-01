@@ -39,7 +39,7 @@ async function safeApiCall<T>(
     const result = await apiCall();
 
     // Log the result
-    prettyPrintJSON(result, `Response: ${operationName}`);
+    // prettyPrintJSON(result, `Response: ${operationName}`);
 
     return result;
   } catch (err: any) {
@@ -90,7 +90,7 @@ function deepMerge<T extends object>(target: T, source: Partial<T>): T {
  * Fetch application settings from the backend
  */
 async function fetchAppSettings(): Promise<void> {
-  console.log('Function: fetchAppSettings, Method: GET');
+  // console.log('Function: fetchAppSettings, Method: GET');
   const result = await safeApiCall<any>(
     () => api.getAppSettings(),
     'Failed to fetch application settings',
@@ -139,7 +139,7 @@ async function fetchAppSettings(): Promise<void> {
  * Fetch production settings from the backend
  */
 async function fetchProductionSettings(): Promise<void> {
-  console.log('Function: fetchProductionSettings, Method: GET');
+  // console.log('Function: fetchProductionSettings, Method: GET');
   const prod_result = await safeApiCall<any>(
     () => api.getProductionSettings(),
     'Failed to fetch production settings',
@@ -154,7 +154,7 @@ async function fetchProductionSettings(): Promise<void> {
 
 
   if (prod_result !== null && fv_result !== null) {
-    console.log('Content Received:', prod_result, fv_result);
+    // console.log('Content Received:', prod_result, fv_result);
     const transformedResult: ProductionSettings = {
       sn: prod_result.sn || '',
       eth_mac: prod_result.eth_mac || '',
@@ -167,7 +167,7 @@ async function fetchProductionSettings(): Promise<void> {
 }
 
 export function syncAppSettings(updatedFields: Partial<AppSettings>): boolean {
-  console.log('Function: syncAppSettings');
+  // console.log('Function: syncAppSettings');
   const currentSettings = getStoreVar(appSettings);
 
   if (!currentSettings) {
@@ -325,7 +325,7 @@ export async function rebootDevice(): Promise<boolean> {
  * Load all settings at once
  */
 export async function fetchSettings(): Promise<boolean> {
-  console.log('Function: fetchSettings, Method: GET');
+  // console.log('Function: fetchSettings, Method: GET');
   isUpdating.set(true); // Replace loading.set(true)
   error.set(null);
 

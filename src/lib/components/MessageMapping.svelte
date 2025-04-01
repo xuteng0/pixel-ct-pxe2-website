@@ -3,6 +3,7 @@
 	import { onMount } from 'svelte';
 	import { appSettings, connectionStatus, isUpdating, postAppSettings } from '$lib/api/store';
 	import type { AppSettings } from '$lib/api/types';
+	import Alert from '$lib/components/Alert.svelte';
 
 	const ROW_COUNT = 16;
 
@@ -29,33 +30,38 @@
 	let messageItems: MessageItem[] = [];
 	let messageOptions: string[] = [];
 
-	// Load message options, msg_opts, and msgs from the store on mount
-	onMount(() => {
-		const unsubscribe = appSettings.subscribe((settings) => {
-			if (settings?.mappings?.msg_opts && settings?.mappings?.msgs) {
-				messageOptions = settings.mappings.msg_opts;
-				console.info('Message options:', messageOptions);
+	let alertMessage: string | null = null;
+	let alertType: 'success' | 'danger' | 'warning' | 'info' | undefined = undefined;
 
-				// Ensure selectedIndices has ROW_COUNT rows, filling missing rows with empty arrays
-				selectedIndices = Array.from(
-					{ length: ROW_COUNT },
-					(_, i) => settings.mappings.msgs[i] || []
-				);
-				console.info('Selected indices:', selectedIndices);
+	// Assign messageOptions and messageItems once on mount
+	onMount(async () => {
+		while (!$appSettings) {
+			// wait for appSettings to be available
+			console.warn(`MessageMapping: Waiting for appSettings to be available...`);
+			await new Promise((resolve) => setTimeout(resolve, 500)); // Inline delay
+		}
 
-				messageItems = messageOptions.map((option, index) => {
-					return {
-						value: index,
-						label: option,
-						selectable: !selectedIndices.flat().includes(index) // Fix: Flatten selectedIndices to check all rows
-					};
-				});
+		if ($appSettings.mappings?.msg_opts && $appSettings.mappings?.msgs) {
+			messageOptions = $appSettings.mappings.msg_opts;
+			console.info('Message options:', messageOptions);
 
-				console.info('Message items:', messageItems);
-			}
-		});
+			// Ensure selectedIndices has ROW_COUNT rows, filling missing rows with empty arrays
+			selectedIndices = Array.from(
+				{ length: ROW_COUNT },
+				(_, i) => $appSettings.mappings.msgs[i] || []
+			);
+			console.info('Selected indices:', selectedIndices);
 
-		return unsubscribe;
+			messageItems = messageOptions.map((option, index) => {
+				return {
+					value: index,
+					label: option,
+					selectable: !selectedIndices.flat().includes(index) // Flatten selectedIndices to check all rows
+				};
+			});
+
+			console.info('Message items:', messageItems);
+		}
 	});
 
 	$: selectableItems = messageItems.filter((item) => item.selectable);
@@ -68,9 +74,9 @@
 		const selected = event.detail as MessageItem;
 		const arrayIndex = rowIndex - 1;
 		// print selected item
-		console.log('handleSelect, Selected item:', selected);
+		// console.log('handleSelect, Selected item:', selected);
 		// print index
-		console.log('handleSelect, Selected index:', arrayIndex);
+		// console.log('handleSelect, Selected index:', arrayIndex);
 
 		// Mark the selected item as not selectable anymore
 		messageItems = messageItems.map((item) =>
@@ -88,9 +94,9 @@
 		const cleared = event.detail;
 		const arrayIndex = rowIndex - 1;
 		// print cleared item
-		console.log('handleClear, Cleared item:', cleared);
+		// console.log('handleClear, Cleared item:', cleared);
 		// print index
-		console.log('handleClear, Cleared index:', arrayIndex);
+		// console.log('handleClear, Cleared index:', arrayIndex);
 
 		if (Array.isArray(cleared)) {
 			// Multiple items cleared
@@ -123,11 +129,9 @@
 	 */
 	function handleUpdate(): void {
 		console.log('Updated selected indices:', selectedIndices);
+
 		const curentSettings = $appSettings;
-		if (!curentSettings) {
-			console.error('No current settings available');
-			return;
-		}
+		if (!curentSettings) return;
 
 		const updatedFields: Partial<AppSettings> = {
 			mappings: {
@@ -139,13 +143,19 @@
 		postAppSettings(updatedFields)
 			.then((success) => {
 				if (success) {
-					console.log('Settings updated successfully');
+					alertMessage = 'Message mapping updated successfully';
+					alertType = 'success';
+					// console.log('Settings updated successfully');
 				} else {
-					console.error('Failed to update settings');
+					alertMessage = 'Failed to update message mapping';
+					alertType = 'danger';
+					// console.error('Failed to update settings');
 				}
 			})
 			.catch((error) => {
-				console.error('Error updating settings:', error);
+				alertMessage = error.message || 'Failed to update message mapping';
+				alertType = 'danger';
+				// console.error('Error updating settings:', error);
 			});
 	}
 </script>
@@ -157,6 +167,15 @@
 		<form on:submit|preventDefault={handleUpdate}>
 			<fieldset disabled={$isUpdating || $connectionStatus !== 'connected'}>
 				<div class="mb-4 {$isUpdating ? 'opacity-50' : ''}">
+					<div class="alert alert-info mb-3">
+						<ol class="mb-0">
+							<li>Select messages for each row from the dropdown menu</li>
+							<li>Each message can only be assigned to one row</li>
+							<li>Use the "Clear" option to remove selected messages from a row</li>
+							<li>Click "Update Message Mapping" to save your changes</li>
+						</ol>
+					</div>
+
 					<table class="table">
 						<thead>
 							<tr>
@@ -197,6 +216,16 @@
 				</div>
 			</fieldset>
 		</form>
+		{#if alertMessage}
+			<Alert
+				type={alertType}
+				message={alertMessage}
+				dismissible={true}
+				autoDismiss={true}
+				dismissTimeout={5000}
+				on:dismiss={() => (alertMessage = null)}
+			/>
+		{/if}
 
 		<!-- <div class="card mt-3">
 			<div class="card-header">

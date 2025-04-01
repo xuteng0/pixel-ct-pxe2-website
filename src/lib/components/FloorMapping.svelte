@@ -1,18 +1,30 @@
 <!-- src/lib/components/FloorMapping.svelte -->
 <script lang="ts">
-	import { appSettings, postAppSettings, connectionStatus, isUpdating } from '$lib/api/store';
 	import { onMount } from 'svelte';
-	import type { AppSettings, MappingSettings } from '$lib/api/types';
+	import { appSettings, postAppSettings, connectionStatus, isUpdating } from '$lib/api/store';
+	import type { AppSettings } from '$lib/api/types';
+	import Alert from '$lib/components/Alert.svelte';
 
 	// Local state
 	let floorInput = '';
 	let floorLabels: string[] = [];
 
+	let alertMessage: string | null = null;
+	let alertType: 'success' | 'danger' | 'warning' | 'info' | undefined = undefined;
+
 	// Initialize from store once on mount
-	onMount(() => {
+	onMount(async () => {
+		while (!$appSettings) {
+			// wait for appSettings to be available
+			console.warn(`FloorMapping: Waiting for appSettings to be available...`);
+			await new Promise((resolve) => setTimeout(resolve, 500)); // Inline delay
+		}
+
 		if ($appSettings?.mappings?.floor_labels) {
 			floorLabels = [...$appSettings.mappings.floor_labels];
 			floorInput = labelsToNotation(floorLabels);
+		} else {
+			console.warn('No floor labels found in app settings');
 		}
 	});
 
@@ -21,11 +33,14 @@
 		console.info('Update button pressed for floor mappings');
 
 		try {
-			// Create updated settings object as Partial<AppSettings>
+			const currentSettings = $appSettings;
+			if (!currentSettings) return false;
+
 			const updatedSettings: Partial<AppSettings> = {
 				mappings: {
+					...currentSettings.mappings,
 					floor_labels: floorLabels
-				} as Partial<MappingSettings>
+				}
 			};
 
 			console.info('Floor labels to be updated:', updatedSettings);
@@ -34,12 +49,18 @@
 			const result = await postAppSettings(updatedSettings);
 
 			if (result) {
-				console.info('Floor labels updated successfully');
+				// console.info('Floor labels updated successfully');
+				alertType = 'success';
+				alertMessage = 'Floor labels updated successfully';
 			} else {
-				console.warn('Floor labels update failed');
+				alertType = 'danger';
+				alertMessage = 'Failed to update floor labels';
+				// console.warn('Floor labels update failed');
 			}
 		} catch (err: any) {
-			console.error('Error updating floor labels:', err);
+			// console.error('Error updating floor labels:', err);
+			alertType = 'danger';
+			alertMessage = err.message || 'Failed to update floor labels';
 		}
 	}
 
@@ -291,6 +312,15 @@
 				</button>
 			</div>
 		</form>
+		{#if alertMessage}
+			<Alert
+				type={alertType}
+				message={alertMessage}
+				autoDismiss={true}
+				dismissTimeout={3000}
+				on:close={() => (alertMessage = null)}
+			/>
+		{/if}
 	</div>
 </section>
 

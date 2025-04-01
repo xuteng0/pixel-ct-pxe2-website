@@ -1,10 +1,9 @@
 <!--  src/lib/components/NetworkConfig.svelte -->
 <script lang="ts">
-	import { onMount } from 'svelte';
-	import { connectionStatus, fetchSettings, isUpdating, postAppSettings } from '$lib/api/store';
+	import { connectionStatus, isUpdating, postAppSettings } from '$lib/api/store';
 	import EthernetConfig from './EthernetConfig.svelte';
 	import WifiConfig from './WifiConfig.svelte';
-	import Alert from './Alert.svelte'; // Import Alert component
+	import Alert from './Alert.svelte'; 
 
 	let ethRef: InstanceType<typeof EthernetConfig> | null = null;
 	let wifiRef: InstanceType<typeof WifiConfig> | null = null;
@@ -12,8 +11,6 @@
 	// Local state for alerts
 	let alertMessage: string | null = null;
 	let alertType: 'success' | 'danger' | 'warning' | 'info' | undefined = undefined;
-
-	$: updating = $isUpdating; // Subscribe to the global isUpdating store
 
 	// Function to trigger updates in child components
 	async function handleUpdateSettings() {
@@ -33,64 +30,47 @@
 			alertType = 'danger'; // Use 'danger' instead of 'error'
 		}
 	}
-
-	// Load settings on component mount
-	onMount(async () => {
-		try {
-			const success = await fetchSettings();
-			if (!success) {
-				throw new Error('Failed to load network settings');
-			}
-		} catch (error) {
-			console.error('Error loading network settings:', error);
-			alertMessage = 'Failed to load network settings';
-			alertType = 'danger'; // Use 'danger' instead of 'error'
-		}
-	});
 </script>
 
 <section class="card shadow-sm p-3 mb-4 bg-body rounded">
 	<div class="card-body">
 		<h2 class="card-title">Network Settings</h2>
 
-		<!-- Alert Component -->
-		{#if alertMessage}
-			<Alert type={alertType} message={alertMessage} on:close={() => (alertMessage = null)} />
-		{/if}
+		<form on:submit|preventDefault={handleUpdateSettings}>
+			<fieldset disabled={$isUpdating}>
+				<!-- Ethernet Settings Component -->
+				<EthernetConfig bind:this={ethRef} />
 
-		{#if $isUpdating}
-			<div class="d-flex justify-content-center my-4">
-				<div class="spinner-border text-primary" role="status">
-					<span class="visually-hidden">Loading...</span>
-				</div>
+				<!-- WiFi Settings Component -->
+				<WifiConfig bind:this={wifiRef} />
+			</fieldset>
+
+			<!-- Update Button -->
+			<div class="d-grid gap-2">
+				<button
+					type="submit"
+					class="btn btn-primary button-effect"
+					disabled={$isUpdating || $connectionStatus !== 'connected'}
+				>
+					{#if $isUpdating}
+						<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"
+						></span>
+						Updating...
+					{:else}
+						Update Network Settings
+					{/if}
+				</button>
 			</div>
-		{:else}
-			<form on:submit|preventDefault={handleUpdateSettings}>
-				<fieldset disabled={updating}>
-					<!-- Ethernet Settings Component -->
-					<EthernetConfig bind:this={ethRef} />
-
-					<!-- WiFi Settings Component -->
-					<WifiConfig bind:this={wifiRef} />
-				</fieldset>
-
-				<!-- Update Button -->
-				<div class="d-grid gap-2">
-					<button
-						type="submit"
-						class="btn btn-primary button-effect"
-						disabled={updating || $connectionStatus !== 'connected'}
-					>
-						{#if updating}
-							<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"
-							></span>
-							Updating...
-						{:else}
-							Update Network Settings
-						{/if}
-					</button>
-				</div>
-			</form>
+		</form>
+		{#if alertMessage}
+			<Alert
+				type={alertType}
+				message={alertMessage}
+				dismissible={true}
+				autoDismiss={true}
+				dismissTimeout={5000}
+				on:dismiss={() => (alertMessage = null)}
+			/>
 		{/if}
 	</div>
 </section>

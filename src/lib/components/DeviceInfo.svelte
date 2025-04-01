@@ -1,7 +1,6 @@
 <!-- src/lib/components/DeviceInfo.svelte -->
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import Button from '$lib/components/Button.svelte';
 	import Alert from './Alert.svelte';
 	import {
 		productionSettings,
@@ -27,7 +26,18 @@
 	let errorMessage = '';
 
 	onMount(async () => {
-		await refreshDeviceInfo();
+		// Wait until appSettings and productionSettings are available
+		while (!$appSettings || !$productionSettings) {
+			console.warn(`DeviceInfo: Waiting for appSettings and productionSettings to be available...`);
+			await new Promise((resolve) => setTimeout(resolve, 500)); // Inline delay
+		}
+
+		// Proceed once settings are available
+		ptc = $appSettings?.ptc_sel?.input[0] || '';
+		sn = $productionSettings?.sn || '';
+		eth_mac = $productionSettings?.eth_mac || '';
+		wifi_mac = $productionSettings?.wifi_mac || '';
+		fv = $productionSettings?.fv || '';
 	});
 
 	// Function to refresh device information
@@ -172,25 +182,25 @@
 		</table>
 
 		<div class="d-grid gap-2">
-			<Button
-				variant="info"
+			<button
+				class="btn btn-info"
 				disabled={$connectionStatus !== 'connected' || waitingForReboot || $isUpdating}
 				on:click={refreshDeviceInfo}
 			>
 				Refresh
-			</Button>
+			</button>
 
 			{#if editable}
-				<Button variant="warning" disabled={$isUpdating} on:click={saveSettings}>Save</Button>
+				<button class="btn btn-warning" disabled={$isUpdating} on:click={saveSettings}>Save</button>
 			{/if}
 
-			<Button
-				variant="danger"
+			<button
+				class="btn btn-danger"
 				disabled={$connectionStatus !== 'connected' || waitingForReboot}
 				on:click={handleReboot}
 			>
 				Reboot
-			</Button>
+			</button>
 		</div>
 	</div>
 </section>
