@@ -21,13 +21,16 @@
 
 		fetchSettings(); // Fetch settings on mount
 
-		// Handle initial hash route
-		updateCurrentHash();
+		
 
 		// Handle direct access to routes other than home
 		if (!window.location.hash) {
+			console.log('No hash found, redirecting to home');
 			window.location.hash = '/';
 		}
+
+		// Handle initial hash route
+		updateCurrentHash(window.location.hash);
 	});
 
 	// Clean up on destroy
@@ -40,7 +43,7 @@
 	// Handle hash changes
 	function updateCurrentHash(href?: string) {
 		currentPath = href ? href.replace('#', '') : '/';
-		// console.log('Hash changed to:', currentPath);
+		console.log('Hash changed to:', currentPath);
 	}
 
 	// Compute connection display properties
@@ -130,7 +133,7 @@
 							Configuration
 						</a>
 					</li>
-					<li class="nav-item">
+					<!-- <li class="nav-item">
 						<a
 							class="nav-link {currentPath === '/monitor' ? 'active' : ''}"
 							href="/#/monitor"
@@ -141,8 +144,8 @@
 						>
 							Monitor
 						</a>
-					</li>
-					<li class="nav-item">
+					</li> -->
+					<!-- <li class="nav-item">
 						<a
 							class="nav-link {currentPath === '/production' ? 'active' : ''}"
 							href="/#/production"
@@ -153,7 +156,7 @@
 						>
 							Production
 						</a>
-					</li>
+					</li> -->
 				</ul>
 			</div>
 		</div>
