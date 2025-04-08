@@ -3,11 +3,14 @@
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api/client';
 	import { connectionStatus, waitForConnection } from '$lib/api/connection';
+	import { rebootDevice } from '$lib/api/store';
+	import Alert from '$lib/components/Alert.svelte';
 
 	// Local state
 	let firmwareFile: FileList | null = null;
-	let isUploading = false;
+	
 	let uploadProgress = 0;
+	$: isUploading = uploadProgress > 0 && uploadProgress < 100;
 	let otaLog = '';
 	let showOtaLog = false;
 	let totalFiles = 0;
@@ -20,10 +23,8 @@
 	let currentFileUploaded = 0;
 
 	let currentFileName = '';
-	let alertMessage: string | null = null; // Internal alert message
-	let alertType: 'success' | 'error' | null = null; // Alert type
-
-	let waitingForReboot = false; // Flag to indicate if waiting for reboot
+	let alertMessage: string | null = null;
+	let alertType: 'success' | 'danger' | 'warning' | 'info' | undefined = undefined;
 
 	// Calculate progress reactively based on bytes
 	$: uploadProgress = totalBytes > 0 ? Math.round((uploadedBytes / totalBytes) * 100) : 0;
@@ -53,7 +54,8 @@
 			logMessage('ZIP processing modules loaded');
 		} catch (error: any) {
 			logMessage('Error loading required modules: ' + error.message);
-			showAlert('Failed to load required modules for firmware update processing', 'error');
+			alertMessage = 'Failed to load required modules for firmware update processing';
+			alertType = 'danger';
 		}
 	});
 
@@ -190,12 +192,14 @@
 		event.preventDefault();
 
 		if (!firmwareFile || firmwareFile.length === 0) {
-			showAlert('Please select a firmware file.', 'error');
+			alertMessage = 'Please select a firmware file.';
+			alertType = 'danger';
 			return;
 		}
 
 		if (!modulesLoaded || !JSZip || !CryptoJS) {
-			showAlert('Required modules are not loaded. Please refresh the page and try again.', 'error');
+			alertMessage = 'Required modules are not loaded. Please refresh the page and try again.';
+			alertType = 'danger';
 			return;
 		}
 
@@ -203,11 +207,11 @@
 		const fileExt = file.name.split('.').pop()?.toLowerCase();
 
 		if (fileExt !== 'zip') {
-			showAlert('Please select a valid .zip firmware package.', 'error');
+			alertMessage = 'Please select a valid .zip firmware package.';
+			alertType = 'danger';
 			return;
 		}
 
-		isUploading = true;
 		uploadProgress = 0;
 
 		logMessage(`Starting OTA update with file: ${file.name}`);
@@ -311,16 +315,14 @@
 
 			// Success!
 			logMessage('Firmware package uploaded successfully. Device is updating...');
-			showAlert('Firmware package uploaded successfully. Device will reboot shortly.', 'success');
-
-			// Signal that we're waiting for reboot
-			waitingForReboot = true;
+			alertMessage = 'Firmware package uploaded successfully. Device will reboot shortly.';
+			alertType = 'success';
 
 			// Use the rebootDevice API to handle reboot
 			logMessage('Waiting for device to reboot...');
-			const rebootResult = await api.rebootDevice();
+			const rebootSuccess = await rebootDevice();
 
-			if (rebootResult.success) {
+			if (rebootSuccess) {
 				const reconnected = await waitForConnection(
 					15, // More attempts for full update
 					2000, // 2 seconds between attempts
@@ -330,25 +332,24 @@
 				);
 
 				if (reconnected) {
-					showAlert('Firmware update completed successfully!', 'success');
+					alertMessage = 'Firmware update completed successfully!';
+					alertType = 'success';
 					logMessage('Device reconnected successfully after firmware update.');
 				} else {
-					showAlert(
-						'Failed to reconnect after firmware update. The device may still be updating. Please refresh the page in a few minutes.',
-						'error'
-					);
+					alertMessage =
+						'Failed to reconnect after firmware update. The device may still be updating. Please refresh the page in a few minutes.';
+					alertType = 'danger';
 					logMessage('Failed to reconnect after maximum attempts.');
 				}
 			} else {
-				showAlert('Device reboot failed. Please try again.', 'error');
+				alertMessage = 'Device reboot failed. Please try again.';
+				alertType = 'danger';
 				logMessage('Device reboot failed.');
 			}
-
-			waitingForReboot = false;
 		} catch (err: any) {
 			logMessage(`Error: ${err.message}`);
-			showAlert(err.message || 'Error during firmware update', 'error');
-			waitingForReboot = false;
+			alertMessage = err.message;
+			alertType = 'danger';
 		}
 	}
 
@@ -395,28 +396,11 @@
 		if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
 		return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 	}
-
-	// Function to show alert
-	function showAlert(message: string, type: 'success' | 'error') {
-		alertMessage = message;
-		alertType = type;
-		setTimeout(() => {
-			alertMessage = null;
-			alertType = null;
-		}, 5000); // Auto-hide after 5 seconds
-	}
 </script>
 
 <section class="card shadow-sm p-3 mb-5 bg-body rounded">
 	<div class="card-body">
 		<h2 class="card-title">Firmware Update</h2>
-
-		<!-- Alert section -->
-		{#if alertMessage}
-			<div class="alert {alertType === 'success' ? 'alert-success' : 'alert-danger'}" role="alert">
-				{alertMessage}
-			</div>
-		{/if}
 
 		<div class="mb-3">
 			<div class="alert alert-info" role="alert">
@@ -457,7 +441,7 @@
 					aria-describedby="firmwareFileHelp"
 					bind:files={firmwareFile}
 					on:change={handleFileChange}
-					disabled={isUploading || waitingForReboot || $connectionStatus !== 'connected'}
+					disabled={isUploading || $connectionStatus !== 'connected'}
 				/>
 				<div id="firmwareFileHelp" class="form-text">Select a CT-PX2E firmware .zip package</div>
 			</div>
@@ -468,7 +452,6 @@
 					class="btn btn-primary"
 					disabled={$connectionStatus !== 'connected' ||
 						isUploading ||
-						waitingForReboot ||
 						!firmwareFile ||
 						firmwareFile.length === 0 ||
 						!modulesLoaded}
@@ -479,10 +462,6 @@
 						<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"
 						></span>
 						Uploading...
-					{:else if waitingForReboot}
-						<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"
-						></span>
-						Waiting for device...
 					{:else}
 						Start OTA Update
 					{/if}
@@ -490,8 +469,20 @@
 			</div>
 		</form>
 
+		<!-- Alert section -->
+		{#if alertMessage}
+			<br />
+			<Alert
+				type={alertType}
+				message={alertMessage}
+				autoDismiss={true}
+				dismissTimeout={3000}
+				on:close={() => (alertMessage = null)}
+			/>
+		{/if}
+
 		<!-- Progress bar (shown during upload) -->
-		{#if isUploading || waitingForReboot}
+		{#if isUploading}
 			<div id="progress-container" class="progress mt-3">
 				<div
 					id="progress-bar"
@@ -508,28 +499,26 @@
 				</div>
 			</div>
 
-			{#if isUploading}
-				{#if totalBytes > 0}
-					<div class="text-center mt-2">
-						<small>
-							{uploadedBytes > 0
-								? `${formatFileSize(uploadedBytes)} of ${formatFileSize(totalBytes)}`
-								: 'Preparing upload...'}
-							{#if uploadedFiles > 0 && totalFiles > 0}
-								({uploadedFiles} of {totalFiles} files)
-							{/if}
-						</small>
-					</div>
-				{/if}
+			{#if totalBytes > 0}
+				<div class="text-center mt-2">
+					<small>
+						{uploadedBytes > 0
+							? `${formatFileSize(uploadedBytes)} of ${formatFileSize(totalBytes)}`
+							: 'Preparing upload...'}
+						{#if uploadedFiles > 0 && totalFiles > 0}
+							({uploadedFiles} of {totalFiles} files)
+						{/if}
+					</small>
+				</div>
+			{/if}
 
-				{#if currentFileSize > 0 && currentFileName}
-					<div class="text-center mt-1">
-						<small class="text-muted">
-							Current file: {currentFileName.split('/').pop()}
-							({formatFileSize(currentFileUploaded)} of {formatFileSize(currentFileSize)})
-						</small>
-					</div>
-				{/if}
+			{#if currentFileSize > 0 && currentFileName}
+				<div class="text-center mt-1">
+					<small class="text-muted">
+						Current file: {currentFileName.split('/').pop()}
+						({formatFileSize(currentFileUploaded)} of {formatFileSize(currentFileSize)})
+					</small>
+				</div>
 			{/if}
 		{/if}
 
@@ -591,17 +580,5 @@
 	.btn-primary:hover:not(:disabled) {
 		background-color: #00897b;
 		border-color: #00897b;
-	}
-
-	.alert-success {
-		color: #155724;
-		background-color: #d4edda;
-		border-color: #c3e6cb;
-	}
-
-	.alert-danger {
-		color: #721c24;
-		background-color: #f8d7da;
-		border-color: #f5c6cb;
 	}
 </style>

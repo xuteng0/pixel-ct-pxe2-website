@@ -127,36 +127,36 @@ export function startConnectionMonitoring(intervalMs = 10000): () => void {
  * @param onAttempt Optional callback for each reconnection attempt
  * @returns Promise<boolean> true if reboot and reconnection was successful
  */
-export async function rebootAndWaitForReconnection(
-  maxAttempts = 10,
-  delayMs = 2000,
-  onAttempt?: (attempt: number, max: number) => void
-): Promise<boolean> {
-  try {
-    // Initiate reboot
-    const response = await fetch(API_ENDPOINTS.REBOOT, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({ action: 'reboot' })
-    });
+// export async function rebootAndWaitForReconnection(
+//   maxAttempts = 10,
+//   delayMs = 2000,
+//   onAttempt?: (attempt: number, max: number) => void
+// ): Promise<boolean> {
+//   try {
+//     // Initiate reboot
+//     const response = await fetch(API_ENDPOINTS.REBOOT, {
+//       method: 'POST',
+//       headers: {
+//         'Content-Type': 'application/json'
+//       },
+//       body: JSON.stringify({ action: 'reboot' })
+//     });
 
-    if (!response.ok) {
-      console.error('Failed to initiate reboot:', await response.text());
-      return false;
-    }
+//     if (!response.ok) {
+//       console.error('Failed to initiate reboot:', await response.text());
+//       return false;
+//     }
 
-    // Explicitly set status to disconnected
-    connectionStatus.set('disconnected');
+//     // Explicitly set status to disconnected
+//     connectionStatus.set('disconnected');
 
-    // Wait for the device to actually go offline (it might take a moment)
-    await new Promise(resolve => setTimeout(resolve, 2000));
+//     // Wait for the device to actually go offline (it might take a moment)
+//     await new Promise(resolve => setTimeout(resolve, 2000));
 
-    // Now wait for it to come back online
-    return await waitForConnection(maxAttempts, delayMs, onAttempt);
-  } catch (error) {
-    console.error('Error in reboot process:', error);
-    return false;
-  }
-}
+//     // Now wait for it to come back online
+//     return await waitForConnection(maxAttempts, delayMs, onAttempt);
+//   } catch (error) {
+//     console.error('Error in reboot process:', error);
+//     return false;
+//   }
+// }
