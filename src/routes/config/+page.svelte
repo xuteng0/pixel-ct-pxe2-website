@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { connectionStatus } from '$lib/api/store';
+	import DeviceLocation from '$lib/components/DeviceLocation.svelte';
 	import FloorMapping from '$lib/components/FloorMapping.svelte';
 	import MessageMapping from '$lib/components/MessageMapping.svelte';
 	import NetworkConfig from '$lib/components/NetworkConfig.svelte';
@@ -15,6 +16,8 @@
 		Device is not connected. Configuration settings cannot be updated.
 	</div>
 {/if}
+
+<DeviceLocation />
 
 <FloorMapping />
 
