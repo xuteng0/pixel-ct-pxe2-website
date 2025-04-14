@@ -66,7 +66,7 @@ export interface ApiClient {
     resetAppSettings(): Promise<void>;
     resetProductionSettings(): Promise<void>;
     rebootDevice(): Promise<void>;
-    uploadFirmware(file: File, onProgress?: (percentage: number) => void): Promise<{ success: boolean, message: string }>;
+    uploadFirmware(file: Blob | File, onProgress?: (percentage: number) => void): Promise<{ success: boolean; message: string }>;
     websiteUpdateComplete(): Promise<void>;
     uploadStaticFile(path: string, file: Blob, onProgress?: (percentage: number) => void): Promise<void>;
     uploadStaticFiles(

@@ -5,6 +5,8 @@
 	import { rebootDevice } from '$lib/api/store';
 	import Alert from '$lib/components/Alert.svelte';
 	import { sha256 } from 'js-sha256';
+	import JSZip from 'jszip';
+	import type { JSZipObject } from 'jszip';
 
 	let firmwareFile: FileList | null = null;
 	let uploadProgress = 0;
@@ -22,13 +24,11 @@
 	let alertType: 'success' | 'danger' | 'warning' | 'info' | undefined = undefined;
 	$: uploadProgress = totalBytes > 0 ? Math.round((uploadedBytes / totalBytes) * 100) : 0;
 
-	let JSZip: any = null;
 	let modulesLoaded = false;
 
 	onMount(async () => {
 		try {
 			const jsZipModule = await import('jszip');
-			JSZip = jsZipModule.default;
 			modulesLoaded = true;
 			logMessage('ZIP module loaded');
 		} catch (error: any) {
@@ -40,11 +40,10 @@
 
 	async function calculateSHA256(file: Blob): Promise<string> {
 		const buffer = await file.arrayBuffer();
-
 		if (crypto?.subtle?.digest) {
 			const hashBuffer = await crypto.subtle.digest('SHA-256', buffer);
 			const hashArray = Array.from(new Uint8Array(hashBuffer));
-			return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+			return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
 		} else {
 			return fallbackSHA256(buffer);
 		}
@@ -59,7 +58,6 @@
 		const text = await file.text();
 		const lines = text.split('\n');
 		const checksums = new Map<string, string>();
-
 		lines.forEach((line) => {
 			if (line.trim() === '') return;
 			const parts = line.split('  ');
@@ -67,7 +65,6 @@
 				checksums.set(parts[1].trim(), parts[0].trim());
 			}
 		});
-
 		return checksums;
 	}
 
@@ -77,31 +74,23 @@
 		return actualHash.toLowerCase() === expectedHash.toLowerCase();
 	}
 
-	// Step 4: Upload website files
 	async function uploadWebsiteFiles(files: Map<string, Blob>): Promise<void> {
 		uploadedFiles = 0;
-
-		// Calculate websiteFilesSize
 		let websiteFilesSize = 0;
 		for (const blob of files.values()) {
 			websiteFilesSize += blob.size;
 		}
-
 		logMessage(
 			`Starting upload of ${files.size} website files (${formatFileSize(websiteFilesSize)})...`
 		);
-
 		try {
-			// Use the API client for uploading files
 			await api.uploadStaticFiles(
 				files,
-				(overall, current, total) => {
-					// Update overall progress based solely on bytes
+				(overall, current) => {
 					uploadedFiles = current;
 					uploadedBytes = Math.round((overall / 100) * websiteFilesSize);
 				},
 				(path, percentage) => {
-					// Update current file progress
 					currentFileName = path;
 					const fileBlob = files.get(path);
 					if (fileBlob) {
@@ -111,7 +100,6 @@
 					logMessage(`Uploading: ${path} - ${percentage}%`);
 				}
 			);
-
 			logMessage(
 				`All ${files.size} website files uploaded successfully (${formatFileSize(websiteFilesSize)})`
 			);
@@ -120,24 +108,17 @@
 		}
 	}
 
-	// Function to upload firmware binary
 	async function uploadFirmwareBinary(binary: Blob): Promise<void> {
 		logMessage('Uploading firmware binary...');
-
 		try {
-			// Use the API client for firmware upload
 			const result = await api.uploadFirmware(binary, (percentage) => {
-				// Update based on actual bytes uploaded
 				const websiteFilesSize = totalBytes - binary.size;
 				const firmwareBytesUploaded = Math.round((percentage / 100) * binary.size);
 				uploadedBytes = websiteFilesSize + firmwareBytesUploaded;
 			});
-
 			if (!result.success) {
 				throw new Error(`Failed to upload firmware binary: ${result.message}`);
 			}
-
-			// Set to 100% only when truly complete
 			uploadedBytes = totalBytes;
 			logMessage('Firmware binary uploaded successfully');
 		} catch (error: any) {
@@ -145,12 +126,9 @@
 		}
 	}
 
-	// Function to signal website update completion
 	async function signalWebsiteUpdateComplete(): Promise<void> {
 		logMessage('Signaling website update completion...');
-
 		try {
-			// Use the API client for website update completion
 			await api.websiteUpdateComplete();
 			logMessage('Website update completion signaled successfully');
 		} catch (error: any) {
@@ -158,150 +136,98 @@
 		}
 	}
 
-	// Main OTA update function
 	async function handleOtaUpdate(event: Event) {
 		event.preventDefault();
-
 		if (!firmwareFile || firmwareFile.length === 0) {
 			alertMessage = 'Please select a firmware file.';
 			alertType = 'danger';
 			return;
 		}
-
 		if (!modulesLoaded || !JSZip) {
 			alertMessage = 'Required modules are not loaded. Please refresh the page and try again.';
 			alertType = 'danger';
 			return;
 		}
-
 		const file = firmwareFile[0];
 		const fileExt = file.name.split('.').pop()?.toLowerCase();
-
 		if (fileExt !== 'zip') {
 			alertMessage = 'Please select a valid .zip firmware package.';
 			alertType = 'danger';
 			return;
 		}
-
 		uploadProgress = 0;
-
 		logMessage(`Starting OTA update with file: ${file.name}`);
-
 		try {
-			// Step 1: Unzip the outer ZIP file
 			logMessage('Extracting outer ZIP file...');
-
 			const outerZip = await new JSZip().loadAsync(file);
-
-			// Find the checksum file and inner zip file
 			let checksumFile: Blob | null = null;
 			let innerZipFile: Blob | null = null;
 			let innerZipName = '';
-
-			Object.keys(outerZip.files).forEach((filename) => {
+			for (const filename of Object.keys(outerZip.files)) {
 				if (filename.includes('checksums.sha256')) {
-					checksumFile = outerZip.files[filename].async('blob');
+					checksumFile = await outerZip.files[filename].async('blob');
 				} else if (filename.endsWith('.zip')) {
 					innerZipName = filename;
-					innerZipFile = outerZip.files[filename].async('blob');
+					innerZipFile = await outerZip.files[filename].async('blob');
 				}
-			});
-
+			}
 			if (!checksumFile || !innerZipFile) {
 				throw new Error('Invalid firmware package: Missing checksum file or inner ZIP file');
 			}
-
-			// Step 2: Read checksums and verify inner ZIP
 			logMessage('Verifying package integrity...');
-
-			const checksums = await readChecksumFile(await checksumFile);
-			const innerZipBlob = await innerZipFile;
-
+			const checksums = await readChecksumFile(checksumFile);
 			if (!checksums.has(innerZipName)) {
 				throw new Error(`Checksum not found for ${innerZipName}`);
 			}
-
-			const isValid = await verifyFile(innerZipBlob, checksums.get(innerZipName) || '');
+			const isValid = await verifyFile(innerZipFile, checksums.get(innerZipName) || '');
 			if (!isValid) {
 				throw new Error('Inner ZIP file checksum verification failed');
 			}
-
 			logMessage('Checksum verification successful');
-
-			// Step 3: Extract inner ZIP
 			logMessage('Extracting inner ZIP file...');
-
-			const innerZip = await new JSZip().loadAsync(innerZipBlob);
-
-			// Prepare files for upload
+			const innerZip = await new JSZip().loadAsync(innerZipFile);
 			const websiteFiles = new Map<string, Blob>();
 			let firmwareBinary: Blob | null = null;
-
-			for (const [path, zipEntry] of Object.entries(innerZip.files)) {
+			for (const [path, entry] of Object.entries(innerZip.files)) {
+				const zipEntry = entry as JSZipObject;
 				if (zipEntry.dir) continue;
-
 				if (path.startsWith('website/')) {
-					// Website file
 					const relativePath = path.replace('website/', '');
 					if (relativePath) {
 						websiteFiles.set(relativePath, await zipEntry.async('blob'));
 					}
 				} else if (path.endsWith('.bin')) {
-					// Firmware binary
 					firmwareBinary = await zipEntry.async('blob');
 				}
 			}
-
 			if (websiteFiles.size === 0 || !firmwareBinary) {
 				throw new Error('Invalid firmware package: Missing website files or firmware binary');
 			}
-
-			// Calculate total size for all files
 			let websiteFilesSize = 0;
 			for (const blob of websiteFiles.values()) {
 				websiteFilesSize += blob.size;
 			}
-
 			const firmwareBinarySize = firmwareBinary.size;
 			totalBytes = websiteFilesSize + firmwareBinarySize;
 			uploadedBytes = 0;
-
 			logMessage(
 				`Found ${websiteFiles.size} website files (${formatFileSize(websiteFilesSize)}) and firmware binary (${formatFileSize(firmwareBinarySize)})`
 			);
 			logMessage(`Total upload size: ${formatFileSize(totalBytes)}`);
-
-			// Reset tracking variables for upload
-			totalFiles = websiteFiles.size + 1; // +1 for firmware binary
+			totalFiles = websiteFiles.size + 1;
 			uploadedFiles = 0;
-
-			// Step 4: Upload website files
 			await uploadWebsiteFiles(websiteFiles);
-
-			// Step 5: Signal website update completion
 			await signalWebsiteUpdateComplete();
-
-			// Step 6: Upload firmware binary
 			await uploadFirmwareBinary(firmwareBinary);
-
-			// Success!
 			logMessage('Firmware package uploaded successfully. Device is updating...');
 			alertMessage = 'Firmware package uploaded successfully. Device will reboot shortly.';
 			alertType = 'success';
-
-			// Use the rebootDevice API to handle reboot
 			logMessage('Waiting for device to reboot...');
 			const rebootSuccess = await rebootDevice();
-
 			if (rebootSuccess) {
-				const reconnected = await waitForConnection(
-					15, // More attempts for full update
-					2000, // 2 seconds between attempts
-					(attempt, max) => {
-						logMessage(`Reconnection attempt ${attempt}/${max}...`);
-					}
-				);
-
+				const reconnected = await waitForConnection(15, 2000, (attempt, max) => {
+					logMessage(`Reconnection attempt ${attempt}/${max}...`);
+				});
 				if (reconnected) {
 					alertMessage = 'Firmware update completed successfully!';
 					alertType = 'success';
@@ -324,31 +250,28 @@
 		}
 	}
 
-	// Function to add message to OTA log
 	function logMessage(message: string) {
 		const timestamp = new Date().toLocaleTimeString();
 		otaLog += `${timestamp}: ${message}\n`;
 		const logElement = document.getElementById('ota-log');
 		if (logElement) {
-			const nearBottom = logElement.scrollTop + logElement.clientHeight >= logElement.scrollHeight - 10;
+			const nearBottom =
+				logElement.scrollTop + logElement.clientHeight >= logElement.scrollHeight - 10;
 			if (nearBottom) {
 				logElement.scrollTop = logElement.scrollHeight;
 			}
 		}
 	}
-	// Function to clear OTA log
+
 	function clearOtaLog() {
 		otaLog = '';
 	}
 
-	// Function to handle firmware file selection
 	function handleFileChange() {
 		if (firmwareFile && firmwareFile.length > 0) {
 			const file = firmwareFile[0];
 			const fileExt = file.name.split('.').pop()?.toLowerCase();
-
 			logMessage(`File selected: ${file.name} (${formatFileSize(file.size)})`);
-
 			if (fileExt !== 'zip') {
 				logMessage(
 					'Warning: The selected file is not a .zip file. Please select a valid firmware package.'
@@ -361,7 +284,6 @@
 		}
 	}
 
-	// Function to format file size
 	function formatFileSize(bytes: number): string {
 		if (bytes < 1024) return `${bytes} bytes`;
 		if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;

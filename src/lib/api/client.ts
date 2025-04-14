@@ -138,10 +138,10 @@ export const api: ApiClient = {
 
   /**
    * Upload firmware via OTA
-   * @param file Firmware binary file
+   * @param file Firmware binary file or blob
    * @param onProgress Optional callback for progress updates
    */
-  uploadFirmware(file: File, onProgress?: (percentage: number) => void): Promise<{ success: boolean, message: string }> {
+  uploadFirmware(file: Blob | File, onProgress?: (percentage: number) => void): Promise<{ success: boolean, message: string }> {
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
       xhr.open('POST', API_ENDPOINTS.OTA_UPDATE);
@@ -175,10 +175,11 @@ export const api: ApiClient = {
       xhr.ontimeout = () => reject(new Error('Upload timed out'));
       xhr.onabort = () => reject(new Error('Upload aborted'));
 
-      // Send the file
+      // Send the file or blob
       xhr.send(file);
     });
   },
+
 
   /**
    * Signal that website update is complete
