@@ -1,87 +1,60 @@
-<!-- src/lib/components/FirmwareUpdate.svelte -->
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api/client';
 	import { connectionStatus, waitForConnection } from '$lib/api/connection';
 	import { rebootDevice } from '$lib/api/store';
 	import Alert from '$lib/components/Alert.svelte';
+	import { sha256 } from 'js-sha256';
 
-	// Local state
 	let firmwareFile: FileList | null = null;
-	
 	let uploadProgress = 0;
 	$: isUploading = uploadProgress > 0 && uploadProgress < 100;
 	let otaLog = '';
 	let showOtaLog = false;
 	let totalFiles = 0;
 	let uploadedFiles = 0;
-
 	let totalBytes = 0;
 	let uploadedBytes = 0;
-
 	let currentFileSize = 0;
 	let currentFileUploaded = 0;
-
 	let currentFileName = '';
 	let alertMessage: string | null = null;
 	let alertType: 'success' | 'danger' | 'warning' | 'info' | undefined = undefined;
-
-	// Calculate progress reactively based on bytes
 	$: uploadProgress = totalBytes > 0 ? Math.round((uploadedBytes / totalBytes) * 100) : 0;
 
-	// Module instances for dynamic imports
 	let JSZip: any = null;
-	let CryptoJS: any = null;
 	let modulesLoaded = false;
 
 	onMount(async () => {
 		try {
-			// Check if crypto is available at all
-			if (typeof window.crypto === 'undefined') {
-				logMessage('Warning: Web Crypto API not available');
-				// Create a basic crypto object if it doesn't exist
-				(window as any).crypto = {};
-			}
-
-			// Dynamically import JSZip and CryptoJS
 			const jsZipModule = await import('jszip');
-			const cryptoJSModule = await import('crypto-js');
-
 			JSZip = jsZipModule.default;
-			CryptoJS = cryptoJSModule;
-
 			modulesLoaded = true;
-			logMessage('ZIP processing modules loaded');
+			logMessage('ZIP module loaded');
 		} catch (error: any) {
-			logMessage('Error loading required modules: ' + error.message);
-			alertMessage = 'Failed to load required modules for firmware update processing';
+			logMessage('Error loading ZIP module: ' + error.message);
+			alertMessage = 'Failed to load ZIP module';
 			alertType = 'danger';
 		}
 	});
 
-	// Function to calculate SHA-256 of a file
 	async function calculateSHA256(file: Blob): Promise<string> {
-		if (!CryptoJS) {
-			throw new Error('CryptoJS module not loaded');
+		const buffer = await file.arrayBuffer();
+
+		if (crypto?.subtle?.digest) {
+			const hashBuffer = await crypto.subtle.digest('SHA-256', buffer);
+			const hashArray = Array.from(new Uint8Array(hashBuffer));
+			return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+		} else {
+			return fallbackSHA256(buffer);
 		}
-
-		return new Promise((resolve, reject) => {
-			const reader = new FileReader();
-			reader.readAsArrayBuffer(file);
-
-			reader.onload = function () {
-				const wordArray = CryptoJS.lib.WordArray.create(reader.result);
-				const hash = CryptoJS.SHA256(wordArray).toString();
-				resolve(hash);
-			};
-
-			reader.onerror = function () {
-				reject(new Error('Failed to read file for SHA calculation'));
-			};
-		});
 	}
 
-	// Function to read checksum file
+	function fallbackSHA256(buffer: ArrayBuffer): string {
+		const byteArray = new Uint8Array(buffer);
+		return sha256(byteArray);
+	}
+
 	async function readChecksumFile(file: Blob): Promise<Map<string, string>> {
 		const text = await file.text();
 		const lines = text.split('\n');
@@ -89,20 +62,18 @@
 
 		lines.forEach((line) => {
 			if (line.trim() === '') return;
-			const parts = line.split('  '); // Two spaces separate the hash and filename
+			const parts = line.split('  ');
 			if (parts.length === 2) {
-				const hash = parts[0].trim();
-				const filename = parts[1].trim();
-				checksums.set(filename, hash);
+				checksums.set(parts[1].trim(), parts[0].trim());
 			}
 		});
 
 		return checksums;
 	}
 
-	// Function to verify file against checksum
 	async function verifyFile(file: Blob, expectedHash: string): Promise<boolean> {
 		const actualHash = await calculateSHA256(file);
+		logMessage(`Verifying file. - Expected: ${expectedHash}, Actual: ${actualHash}`);
 		return actualHash.toLowerCase() === expectedHash.toLowerCase();
 	}
 
@@ -197,7 +168,7 @@
 			return;
 		}
 
-		if (!modulesLoaded || !JSZip || !CryptoJS) {
+		if (!modulesLoaded || !JSZip) {
 			alertMessage = 'Required modules are not loaded. Please refresh the page and try again.';
 			alertType = 'danger';
 			return;
@@ -357,14 +328,14 @@
 	function logMessage(message: string) {
 		const timestamp = new Date().toLocaleTimeString();
 		otaLog += `${timestamp}: ${message}\n`;
-
-		// Auto scroll to bottom
 		const logElement = document.getElementById('ota-log');
 		if (logElement) {
-			logElement.scrollTop = logElement.scrollHeight;
+			const nearBottom = logElement.scrollTop + logElement.clientHeight >= logElement.scrollHeight - 10;
+			if (nearBottom) {
+				logElement.scrollTop = logElement.scrollHeight;
+			}
 		}
 	}
-
 	// Function to clear OTA log
 	function clearOtaLog() {
 		otaLog = '';
