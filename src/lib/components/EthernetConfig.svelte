@@ -30,6 +30,7 @@
 	}
 
 	export function syncToStore(): boolean {
+		console.log('sync Ethernet settings...');
 		const currentSettings = $appSettings;
 		if (!currentSettings) return false;
 

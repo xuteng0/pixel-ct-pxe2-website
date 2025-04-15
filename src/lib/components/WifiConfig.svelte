@@ -2,7 +2,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api/client';
-	import { appSettings, productionSettings, isUpdating, postAppSettings } from '$lib/api/store';
+	import { appSettings, productionSettings, isUpdating, syncAppSettings } from '$lib/api/store';
 	import type { AppSettings, NetworkSettings } from '$lib/api/types';
 
 	// Local state derived from stores
@@ -23,36 +23,27 @@
 			wifi_gateway = settings?.network?.wifi_gateway || '';
 			wifi_netmask = settings?.network?.wifi_netmask || '';
 		}
-		macAddress = $productionSettings?.MAC_WIFI || '';
+		macAddress = $productionSettings?.wifi_mac || '';
 		updating = $isUpdating;
 	}
 
 	// Update settings function
-	export async function syncToStore() {
-		console.log('Updating WiFi settings...');
+	export function syncToStore(): boolean {
+		console.log('sync WiFi settings...');
 		const currentSettings = $appSettings;
-		if (!currentSettings) return;
-		try {
-			// Create a partial update for the network section
-			const updatedFields: Partial<AppSettings> = {
-				network: {
-					...currentSettings?.network,
-					wifi_ip,
-					wifi_gateway,
-					wifi_netmask
-				}
-			};
+		if (!currentSettings) return false;
 
-			// Pass the partial update to the store
-			const success = await postAppSettings(updatedFields);
-			if (success) {
-				console.log('WiFi settings updated successfully');
-			} else {
-				console.error('Failed to update WiFi settings');
+		const updatedFields: Partial<AppSettings> = {
+			network: {
+				...currentSettings.network,
+				wifi_ip,
+				wifi_gateway,
+				wifi_netmask
 			}
-		} catch (error) {
-			console.error('Error updating WiFi settings:', error);
-		}
+		};
+
+		// Use syncAppSettings instead of postAppSettings
+		return syncAppSettings(updatedFields);
 	}
 
 	// Terminate WiFi functionality

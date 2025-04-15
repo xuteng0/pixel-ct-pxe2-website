@@ -24,6 +24,7 @@
 
 			alertMessage = 'Network settings updated successfully';
 			alertType = 'success';
+			console.log('Network settings updated successfully');
 		} catch (err: any) {
 			console.error('Error updating settings:', err);
 			alertMessage = err.message || 'Failed to update network settings';
