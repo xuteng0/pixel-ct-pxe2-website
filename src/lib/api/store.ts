@@ -110,6 +110,7 @@ async function fetchAppSettings(): Promise<void> {
         eth_gateway: result.network?.eth_gateway || '',
         eth_netmask: result.network?.eth_netmask || '',
         eth_multicast_ip: result.network?.eth_multicast_ip || '',
+        eth_multicast_port: result.network?.eth_multicast_port || '', // Add missing property
         eth_dhcp: result.network?.eth_dhcp || false,
         wifi_ip: result.network?.wifi_ip || '',
         wifi_gateway: result.network?.wifi_gateway || '',
@@ -128,6 +129,9 @@ async function fetchAppSettings(): Promise<void> {
         dct_dst: result.pxl_eth?.dct_dst || '',
         dct_dstg: result.pxl_eth?.dct_dstg || '',
         dct_src: result.pxl_eth?.dct_src || ''
+      },
+      disability: {
+        timeout: result.disability?.timeout || '0' // Default to '0' if not provided
       }
     };
 

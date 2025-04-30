@@ -37,11 +37,16 @@ export interface PixelEthernetSettings {
     dct_src: string;
 }
 
+export interface DisabilitySettings {
+    timeout: string; // Timeout in seconds as a string
+}
+
 export interface AppSettings {
     ptc_sel: ProtocolSelection;
     network: NetworkSettings;
     mappings: MappingSettings;
     pxl_eth: PixelEthernetSettings;
+    disability: DisabilitySettings; // Added disability property
 }
 
 /**

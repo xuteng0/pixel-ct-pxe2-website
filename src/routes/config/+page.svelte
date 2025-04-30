@@ -4,6 +4,7 @@
 	import FloorMapping from '$lib/components/FloorMapping.svelte';
 	import MessageMapping from '$lib/components/MessageMapping.svelte';
 	import NetworkConfig from '$lib/components/NetworkConfig.svelte';
+	import DisabilitySettings from '$lib/components/DisabilitySettings.svelte';
 </script>
 
 <svelte:head>
@@ -22,5 +23,7 @@
 <FloorMapping />
 
 <MessageMapping />
+
+<DisabilitySettings />
 
 <NetworkConfig />
