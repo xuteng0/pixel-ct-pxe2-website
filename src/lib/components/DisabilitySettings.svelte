@@ -9,12 +9,26 @@
 	let alertMessage: string | null = null;
 	let alertType: 'success' | 'danger' | 'warning' | 'info' | undefined = undefined;
 
-	onMount(() => {
+	onMount(async () => {
+        while (!$appSettings) {
+			// wait for appSettings to be available
+			console.warn(`DisabilitySettings: Waiting for appSettings to be available...`);
+			await new Promise((resolve) => setTimeout(resolve, 500)); // Inline delay
+		}
+
 		if ($appSettings?.disability?.timeout) {
 			// Set initial timeout value from app settings
 			timeoutValueString = $appSettings.disability.timeout;
             timeoutValue = parseInt(timeoutValueString, 10);
+            // print timeoutValue
+            console.log('Initial timeout value:', timeoutValue);
+            console.log('Initial timeout value string:', timeoutValueString);
 		}
+        else {
+            // Set default timeout value if not available in app settings
+            timeoutValue = 0;
+            console.warn('timeout value  not found, Default timeout value:', timeoutValue);
+        }
 	});
 
 	/**
