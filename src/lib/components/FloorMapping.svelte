@@ -242,9 +242,9 @@
 				<div class="mb-4 {$isUpdating ? 'opacity-50' : ''}">
 					<div class="alert alert-info mb-3">
 						<ol class="mb-0">
-							<li>Enter floor labels in the format: "B2-B1,L,G,1-10"</li>
-							<li>Use hyphens (-) to define ranges (e.g., 1-10 or B1-B3)</li>
-							<li>Use commas (,) to separate individual floors or ranges</li>
+							<li>Enter floor labels in the following format: "B2,B1,L,G,1-10"</li>
+							<li>Accepts hyphens (-) for numerical ranges</li>
+							<li>Use commas (,) to separate individual floor entries</li>
 							<li>Click "Generate Labels" to create the floor mapping</li>
 						</ol>
 					</div>

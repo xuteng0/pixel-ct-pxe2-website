@@ -74,14 +74,16 @@
 
 <section class="card shadow-sm p-3 mb-4 bg-body rounded">
 	<div class="card-body">
-		<h2 class="card-title">Disability Settings</h2>
+		<h2 class="card-title">Accessibility Settings</h2>
 
 		<form on:submit|preventDefault={handleUpdate}>
 			<fieldset disabled={$isUpdating || $connectionStatus !== 'connected'}>
 				<div class="mb-4 {$isUpdating ? 'opacity-50' : ''}">
 					<div class="alert alert-info mb-3">
 						<p class="mb-0">
-							Enter the timeout value in seconds and click "Update" to save.
+							The Doors will be held open during accessibility mode until a floor level selection has been made.
+                            If no selection has been made for the following period the doors will be released. 
+                            Enter a period in seconds and click "Update" to save.
 						</p>
 					</div>
 

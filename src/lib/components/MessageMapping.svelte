@@ -171,7 +171,7 @@
 						<ol class="mb-0">
 							<li>Select messages for each row from the dropdown menu</li>
 							<li>Each message can only be assigned to one row</li>
-							<li>Use the "Clear" option to remove selected messages from a row</li>
+							<li>Use the "X" button to remove selected messages from a row</li>
 							<li>Click "Update Message Mapping" to save your changes</li>
 						</ol>
 					</div>
