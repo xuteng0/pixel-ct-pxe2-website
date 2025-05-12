@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { appSettings, connectionStatus, isUpdating, postAppSettings } from '$lib/api/store';
-	import type { AppSettings } from '$lib/api/types';
+	import { appSettings, connectionStatus, isUpdating, postAppSettings } from '$lib/api/rest_store';
+	import type { AppSettings } from '$lib/api/rest_types';
 	import Alert from '$lib/components/Alert.svelte';
 
     let timeoutValueString: string = '';

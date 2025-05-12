@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { connectionStatus } from '$lib/api/store';
+	import { connectionStatus } from '$lib/api/rest_store';
 	import DeviceLocation from '$lib/components/DeviceLocation.svelte';
 	import FloorMapping from '$lib/components/FloorMapping.svelte';
 	import MessageMapping from '$lib/components/MessageMapping.svelte';

@@ -1,9 +1,9 @@
 <!-- src/lib/components/WifiConfig.svelte -->
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { api } from '$lib/api/client';
-	import { appSettings, productionSettings, isUpdating, syncAppSettings } from '$lib/api/store';
-	import type { AppSettings, NetworkSettings } from '$lib/api/types';
+	import { api } from '$lib/api/rest_client';
+	import { appSettings, productionSettings, isUpdating, syncAppSettings } from '$lib/api/rest_store';
+	import type { AppSettings, NetworkSettings } from '$lib/api/rest_types';
 
 	// Local state derived from stores
 	let wifi_ip: string = '';

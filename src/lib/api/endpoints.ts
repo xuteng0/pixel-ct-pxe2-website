@@ -22,4 +22,7 @@ export const API_ENDPOINTS = {
 
   // PUT endpoints
   STATIC_FILE_BASE: '/api/static/',      // Base path for static file uploads
+  
+  // WebSocket endpoints
+  WEBSOCKET: '/api/ws',                  // WebSocket endpoint for real-time data
 };

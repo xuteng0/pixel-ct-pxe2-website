@@ -2,7 +2,7 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
 	import { connectionStatus, startConnectionMonitoring } from '$lib/api/connection';
-	import { fetchSettings } from '$lib/api/store';
+	import { fetchAllSettings } from '$lib/api/rest_store';
 
 	// Import Bootstrap CSS and icons
 	import 'bootstrap/dist/css/bootstrap.min.css';
@@ -19,7 +19,7 @@
 
 		stopConnectionMonitoring = startConnectionMonitoring(10000);
 
-		fetchSettings(); // Fetch settings on mount
+		fetchAllSettings(); // Fetch settings on mount
 
 		
 
@@ -133,7 +133,7 @@
 							Configuration
 						</a>
 					</li>
-					<!-- <li class="nav-item">
+					<li class="nav-item">
 						<a
 							class="nav-link {currentPath === '/monitor' ? 'active' : ''}"
 							href="/#/monitor"
@@ -144,7 +144,7 @@
 						>
 							Monitor
 						</a>
-					</li> -->
+					</li>
 					<!-- <li class="nav-item">
 						<a
 							class="nav-link {currentPath === '/production' ? 'active' : ''}"

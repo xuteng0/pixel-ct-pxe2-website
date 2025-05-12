@@ -7,10 +7,10 @@
 		isUpdating,
 		appSettings,
 		connectionStatus,
-		fetchSettings,
+		fetchAllSettings,
 		postProductionSettings,
 		rebootDevice
-	} from '$lib/api/store';
+	} from '$lib/api/rest_store';
 
 	// Props
 	export let editable: boolean = false; // Control editability
@@ -43,7 +43,7 @@
 	// Function to refresh device information
 	async function refreshDeviceInfo() {
 		try {
-			const success = await fetchSettings();
+			const success = await fetchAllSettings();
 			console.log('Fetch Settings Success:', success); // Debug fetch result
 			if (!success) {
 				throw new Error('Failed to fetch settings');

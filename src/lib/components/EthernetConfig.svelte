@@ -1,8 +1,8 @@
 <!-- src/lib/components/EthernetConfig.svelte -->
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { appSettings, productionSettings, syncAppSettings } from '$lib/api/store';
-	import type { AppSettings } from '$lib/api/types';
+	import { appSettings, productionSettings, syncAppSettings } from '$lib/api/rest_store';
+	import type { AppSettings } from '$lib/api/rest_types';
 
 	// Local state derived from stores
 	let eth_ip: string = '';

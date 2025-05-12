@@ -1,6 +1,6 @@
-// src/lib/api/client.ts
+// src/lib/api/rest_client.ts
 import { API_ENDPOINTS } from './endpoints';
-import type { AppSettings, ProductionSettings, ApiClient } from './types';
+import type { AppSettings, ProductionSettings, ApiClient } from './rest_types';
 
 /**
  * Handles API errors consistently

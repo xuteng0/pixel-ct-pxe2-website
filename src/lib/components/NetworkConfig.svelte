@@ -1,6 +1,6 @@
 <!--  src/lib/components/NetworkConfig.svelte -->
 <script lang="ts">
-	import { connectionStatus, isUpdating, postAppSettings } from '$lib/api/store';
+	import { connectionStatus, isUpdating, postAppSettings } from '$lib/api/rest_store';
 	import EthernetConfig from './EthernetConfig.svelte';
 	import WifiConfig from './WifiConfig.svelte';
 	import Alert from './Alert.svelte'; 

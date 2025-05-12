@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { api } from '$lib/api/client';
+	import { api } from '$lib/api/rest_client';
 	import { connectionStatus, waitForConnection } from '$lib/api/connection';
-	import { rebootDevice } from '$lib/api/store';
+	import { rebootDevice } from '$lib/api/rest_store';
 	import Alert from '$lib/components/Alert.svelte';
 	import { sha256 } from 'js-sha256';
 	import JSZip from 'jszip';

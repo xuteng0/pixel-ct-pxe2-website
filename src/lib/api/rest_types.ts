@@ -1,4 +1,4 @@
-// src/lib/api/types.ts
+// src/lib/api/rest_types.ts
 
 /**
  * Types for the application settings structure

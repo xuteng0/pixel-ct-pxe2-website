@@ -1,8 +1,8 @@
-// src/lib/api/store.ts
-import { writable } from 'svelte/store';
-import { api } from './client';
+// src/lib/api/rest_store.ts
+import { readable, writable } from 'svelte/store';
+import { api } from './rest_client';
 import { connectionStatus } from './connection';
-import type { AppSettings, ProductionSettings } from './types';
+import type { AppSettings, ProductionSettings } from './rest_types';
 
 // Create writable stores for our data
 export const appSettings = writable<AppSettings | null>(null);
@@ -328,8 +328,8 @@ export async function rebootDevice(): Promise<boolean> {
 /**
  * Load all settings at once
  */
-export async function fetchSettings(): Promise<boolean> {
-  // console.log('Function: fetchSettings, Method: GET');
+export async function fetchAllSettings(): Promise<boolean> {
+  // console.log('Function: fetchAllSettings, Method: GET');
   isUpdating.set(true); // Replace loading.set(true)
   error.set(null);
 

@@ -1,8 +1,8 @@
 <!-- src/lib/components/FloorMapping.svelte -->
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { appSettings, postAppSettings, connectionStatus, isUpdating } from '$lib/api/store';
-	import type { AppSettings } from '$lib/api/types';
+	import { appSettings, postAppSettings, connectionStatus, isUpdating } from '$lib/api/rest_store';
+	import type { AppSettings } from '$lib/api/rest_types';
 	import Alert from '$lib/components/Alert.svelte';
 
 	// Local state
