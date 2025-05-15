@@ -6,10 +6,8 @@ export const MONITOR_UPDATE_TOPIC = 'monitor-update' as const;
 export type WebSocketTopic = typeof MONITOR_UPDATE_TOPIC;
 
 // Table structure used in monitor messages
-export interface TableRow {
-    field: string;
-    values: (string | number | (string | number)[])[];
-}
+export type TableRow = Record<string, (string | number | (string | number)[])[]>;
+
 
 export interface TableData {
     title: string;
@@ -20,7 +18,7 @@ export interface TableData {
 // Messages
 
 export interface WebSocketSubscribeMessage {
-    type: 'subscribe' | 'unsubscribe';
+    method: 'subscribe' | 'unsubscribe';
     topic: WebSocketTopic;
 }
 
@@ -51,7 +49,7 @@ export interface WebSocketClient {
     subscribe(topic: WebSocketTopic): void;
     unsubscribe(topic: WebSocketTopic): void;
     on<K extends keyof WebSocketMessageMap>(
-        topic: K,
+        method: K,
         callback: (message: WebSocketMessageMap[K]) => void
     ): () => void;
     getStatus(): 'connected' | 'disconnected' | 'connecting';

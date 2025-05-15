@@ -6,35 +6,32 @@ import { wsClient } from './ws_client';
 import { API_ENDPOINTS } from './endpoints';
 import { MONITOR_UPDATE_TOPIC } from './ws_types';
 
-const DEFAULT_MONITOR_MESSAGE: MonitorMessage = {
-    topic: 'monitor-update',
-    tables: [
-        {
-            title: 'Controller to Encoder',
-            headers: ['CAN RX', 'Ethernet TX', 'Databus Mode3 TX'],
-            rows: [
-                { field: 'Position', values: ['none', 'none', 'none'] },
-                { field: 'Travelling Arrow', values: ['none', 'none', 'none'] },
-                { field: 'Lantern', values: [['front', 'none', 'rear', 'none'], 'none', 'none'] },
-                { field: 'Gong', values: ['none', 'none', 'none'] },
-                { field: 'Trigger', values: ['none', 'none', 'none'] },
-                {
-                    field: 'Door Status',
-                    values: [['front', 'none', 'rear', 'none'], 'none', 'none']
-                },
-                { field: 'Latched Floor', values: [['none'], ['none'], 'none'] },
-                { field: 'Messages', values: [['none'], ['none'], ['none']] }
-            ]
-        },
-        {
-            title: 'Encoder to Controller',
-            headers: ['Ethernet RX', 'CAN TX', ''],
-            rows: [
-                { field: 'Destination Request', values: ['none', ['none']] },
-                { field: 'Door Hold', values: ['none', 'none'] }
-            ]
-        }
-    ]
+export const DEFAULT_MONITOR_MESSAGE: MonitorMessage = {
+	topic: 'monitor-update',
+	tables: [
+		{
+			title: 'Controller to Encoder',
+			headers: ['CAN RX', 'Ethernet TX', 'Databus Mode3 TX'],
+			rows: [
+				{ "Position": ["", "", ""] },
+				{ "Travelling Arrow": ["", "", ""] },
+				{ "Lantern": [["", "", "", ""], "", ""] },
+				{ "Gong": ["", "", ""] },
+				{ "Trigger": ["", "", ""] },
+				{ "Door Status": [["", "", "", ""], "", ""] },
+				{ "Latched Floor": [[""], [""], ""] },
+				{ "Messages": [[""], [""], [""]] }
+			]
+		},
+		{
+			title: 'Encoder to Controller',
+			headers: ['Ethernet RX', 'CAN TX', ''],
+			rows: [
+				{ "Destination Request": ["", [""], ""] },
+				{ "Door Hold": ["", "", ""] }
+			]
+		}
+	]
 };
 
 

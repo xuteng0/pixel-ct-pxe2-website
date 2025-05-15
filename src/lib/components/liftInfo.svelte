@@ -3,7 +3,7 @@
 	import { wsClient } from '$lib/api/ws_client';
 	import { monitor_status, monitor_log } from '$lib/api/ws_store';
 
-	let isMonitoring = true;
+	let isMonitoring = false;
 	let isConsoleExpanded = false;
 	let terminalContainer: HTMLElement;
 	const MAX_LOG_ENTRIES = 50;
@@ -64,14 +64,13 @@
 		}
 
 		wsClient.send({
-			type: isMonitoring ? 'subscribe' : 'unsubscribe',
+			method: isMonitoring ? 'subscribe' : 'unsubscribe',
 			topic: MONITOR_UPDATE_TOPIC
 		});
 		console.log(
 			`[monitor_status] ${isMonitoring ? 'Subscribed to' : 'Unsubscribed from'} ${MONITOR_UPDATE_TOPIC}`
 		);
 	}
-
 </script>
 
 <div>
@@ -103,23 +102,25 @@
 						<tbody>
 							{#each table.rows as row}
 								<tr>
-									<th scope="row" class="text-start col-3">{row.field}</th>
-									{#each Array(table.headers.length)
-										.fill(0)
-										.map((_, i) => (row.values[i] !== undefined ? row.values[i] : '')) as val, i}
-										<td class="text-start w-auto">
-											{#if Array.isArray(val)}
-												{#each val as item}
-													<span class={`badge ${getBadgeClass(item, row.field)} me-1 fs-6`}>
-														{item}
+									{#each Object.entries(row) as [field, values]}
+										<th scope="row" class="text-start col-3">{field}</th>
+										{#each values as val}
+											<td class="text-start w-auto">
+												{#if Array.isArray(val)}
+													{#each val as item}
+														{#if item !== ''}
+															<span class={`badge ${getBadgeClass(item, field)} me-1 fs-6`}>
+																{item}
+															</span>
+														{/if}
+													{/each}
+												{:else if val !== ''}
+													<span class={`badge ${getBadgeClass(val, field)} me-1 fs-6`}>
+														{val}
 													</span>
-												{/each}
-											{:else if val !== ''}
-												<span class={`badge ${getBadgeClass(val, row.field)} me-1 fs-6`}>
-													{val}
-												</span>
-											{/if}
-										</td>
+												{/if}
+											</td>
+										{/each}
 									{/each}
 								</tr>
 							{/each}
@@ -135,24 +136,13 @@
 	<section class="card shadow-sm p-3 mb-4 bg-body rounded">
 		<div class="card-body">
 			<div class="d-flex justify-content-between align-items-center mb-2">
-				<h2 class="card-title m-0">Console</h2>
+				<h2 class="card-title m-0">Log</h2>
 				<div class="btn-group">
 					<button
 						class="btn custom-btn btn-success"
 						on:click={() => (isConsoleExpanded = !isConsoleExpanded)}
 					>
-						{isConsoleExpanded ? 'Hide Log' : 'Show Log'}
-					</button>
-					<button
-						id="copy-log-button"
-						class="btn custom-btn btn-warning"
-						on:click={copyLogToClipboard}
-						disabled={$monitor_log.length === 0}
-					>
-						Copy
-					</button>
-					<button class="btn custom-btn btn-danger" on:click={() => monitor_log.set([])}>
-						Clear
+						{isConsoleExpanded ? 'Hide' : 'Show'}
 					</button>
 				</div>
 			</div>
@@ -167,6 +157,19 @@
 						value={formattedLogText}
 						bind:this={terminalContainer}
 					></textarea>
+					<div class="d-flex justify-content-end mt-2">
+						<button
+							id="copy-log-button"
+							class="btn custom-btn btn-warning me-2"
+							on:click={copyLogToClipboard}
+							disabled={$monitor_log.length === 0}
+						>
+							Copy
+						</button>
+						<button class="btn custom-btn btn-danger" on:click={() => monitor_log.set([])}>
+							Clear
+						</button>
+					</div>
 				</div>
 			{/if}
 		</div>

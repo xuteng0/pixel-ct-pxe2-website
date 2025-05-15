@@ -29,7 +29,7 @@ export class WSClient implements WebSocketClient {
 
 			// Re-subscribe to topics after reconnect
 			for (const topic of this.subscribedTopics) {
-				this.send({ type: 'subscribe', topic });
+				this.send({ method: 'subscribe', topic });
 			}
 		};
 
@@ -81,14 +81,14 @@ export class WSClient implements WebSocketClient {
 	subscribe(topic: WebSocketTopic): void {
 		if (!this.subscribedTopics.has(topic)) {
 			this.subscribedTopics.add(topic);
-			this.send({ type: 'subscribe', topic });
+			this.send({ method: 'subscribe', topic });
 		}
 	}
 
 	unsubscribe(topic: WebSocketTopic): void {
 		if (this.subscribedTopics.has(topic)) {
 			this.subscribedTopics.delete(topic);
-			this.send({ type: 'unsubscribe', topic });
+			this.send({ method: 'unsubscribe', topic });
 		}
 	}
 
