@@ -60,8 +60,8 @@ export const monitor_status = readable<TableData[]>([], (set) => {
 	const wsUrl = `ws://${location.host}${API_ENDPOINTS.WEBSOCKET}`;
 	console.log(`[monitor_status] Connecting to WebSocket: ${wsUrl}`);
 	wsClient.connect(wsUrl);
-	wsClient.subscribe(MONITOR_UPDATE_TOPIC);
-	console.log(`[monitor_status] Subscribed to topic: ${MONITOR_UPDATE_TOPIC}`);
+	// wsClient.subscribe(MONITOR_UPDATE_TOPIC);
+	// console.log(`[monitor_status] Subscribed to topic: ${MONITOR_UPDATE_TOPIC}`);
 
 	const onMessage = (msg: MonitorMessage) => {
 		console.log(`[monitor_status] Received monitor-update message:`, msg);
@@ -80,9 +80,10 @@ export const monitor_status = readable<TableData[]>([], (set) => {
 	const off = wsClient.on(MONITOR_UPDATE_TOPIC, onMessage);
 
 	return () => {
-		console.log(`[monitor_status] Unsubscribing from topic: ${MONITOR_UPDATE_TOPIC}`);
+		// console.log(`[monitor_status] Unsubscribing from topic: ${MONITOR_UPDATE_TOPIC}`);
 		off();
-		wsClient.unsubscribe(MONITOR_UPDATE_TOPIC);
-		console.log(`[monitor_status] Cleaned up WebSocket listener.`);
+		// wsClient.unsubscribe(MONITOR_UPDATE_TOPIC);
+		wsClient.disconnect();
+		console.log(`[monitor_status] Disconnected from WebSocket.`);
 	};
 });
