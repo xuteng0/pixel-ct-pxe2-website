@@ -6,13 +6,13 @@ export const MONITOR_UPDATE_TOPIC = 'monitor-update' as const;
 export type WebSocketTopic = typeof MONITOR_UPDATE_TOPIC;
 
 // Table structure used in monitor messages
-export type TableRow = Record<string, (string | number | (string | number)[])[]>;
-
+export type TableRows = Record<string, (string | number | (string | number)[])[]>;
 
 export interface TableData {
     title: string;
     headers: string[];
-    rows: TableRow[];
+    rows: TableRows;
+    row_order: string[];
 }
 
 // Messages

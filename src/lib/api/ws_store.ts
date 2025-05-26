@@ -12,23 +12,37 @@ export const DEFAULT_MONITOR_MESSAGE: MonitorMessage = {
 		{
 			title: 'Controller to Encoder',
 			headers: ['CAN RX', 'Ethernet TX', 'Databus Mode3 TX'],
-			rows: [
-				{ "Position": ["", "", ""] },
-				{ "Travelling Arrow": ["", "", ""] },
-				{ "Lantern": [["", "", "", ""], "", ""] },
-				{ "Gong": ["", "", ""] },
-				{ "Trigger": ["", "", ""] },
-				{ "Door Status": [["", "", "", ""], "", ""] },
-				{ "Latched Floor": [[""], [""], ""] },
-				{ "Messages": [[""], [""], [""]] }
+			rows: {
+				"Position": ["", "", ""],
+				"Travelling Arrow": ["", "", ""],
+				"Lantern": [["front", "", "rear", ""], "", ""],
+				"Gong": ["", "", ""],
+				"Trigger": ["", "", ""],
+				"Door Status": [["front", "", "rear", ""], "", ""],
+				"Latched Floor": [[""], [""], ""],
+				"Messages": [[""], [""], [""]]
+			},
+			row_order: [
+				"Position",
+				"Travelling Arrow",
+				"Lantern",
+				"Gong",
+				"Trigger",
+				"Door Status",
+				"Latched Floor",
+				"Messages"
 			]
 		},
 		{
 			title: 'Encoder to Controller',
 			headers: ['Ethernet RX', 'CAN TX', ''],
-			rows: [
-				{ "Destination Request": ["", [""], ""] },
-				{ "Door Hold": ["", "", ""] }
+			rows: {
+				"Destination Request": ["", [""]],
+				"Door Hold": [[""], [""]]
+			},
+			row_order: [
+				"Destination Request",
+				"Door Hold"
 			]
 		}
 	]

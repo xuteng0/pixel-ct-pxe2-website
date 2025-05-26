@@ -100,27 +100,25 @@
 							</tr>
 						</thead>
 						<tbody>
-							{#each table.rows as row}
+							{#each table.row_order as field}
 								<tr>
-									{#each Object.entries(row) as [field, values]}
-										<th scope="row" class="text-start col-3">{field}</th>
-										{#each values as val}
-											<td class="text-start w-auto">
-												{#if Array.isArray(val)}
-													{#each val as item}
-														{#if item !== ''}
-															<span class={`badge ${getBadgeClass(item, field)} me-1 fs-6`}>
-																{item}
-															</span>
-														{/if}
-													{/each}
-												{:else if val !== ''}
-													<span class={`badge ${getBadgeClass(val, field)} me-1 fs-6`}>
-														{val}
-													</span>
-												{/if}
-											</td>
-										{/each}
+									<th scope="row" class="text-start col-3">{field}</th>
+									{#each table.rows[field] as val}
+										<td class="text-start w-auto">
+											{#if Array.isArray(val)}
+												{#each val as item}
+													{#if item !== ''}
+														<span class={`badge ${getBadgeClass(item, field)} me-1 fs-6`}>
+															{item}
+														</span>
+													{/if}
+												{/each}
+											{:else if val !== ''}
+												<span class={`badge ${getBadgeClass(val, field)} me-1 fs-6`}>
+													{val}
+												</span>
+											{/if}
+										</td>
 									{/each}
 								</tr>
 							{/each}
