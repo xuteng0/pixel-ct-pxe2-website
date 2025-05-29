@@ -9,8 +9,7 @@
 	import type { JSZipObject } from 'jszip';
 
 	let firmwareFile: FileList | null = null;
-	let uploadProgress = 0;
-	$: isUploading = uploadProgress > 0 && uploadProgress < 100;
+
 	let otaLog = '';
 	let showOtaLog = false;
 	let totalFiles = 0;
@@ -22,8 +21,15 @@
 	let currentFileName = '';
 	let alertMessage: string | null = null;
 	let alertType: 'success' | 'danger' | 'warning' | 'info' | undefined = undefined;
-	$: uploadProgress = totalBytes > 0 ? Math.round((uploadedBytes / totalBytes) * 100) : 0;
+	$: uploadProgress = (() => {
+		if (totalBytes > 0) {
+			return Math.round((uploadedBytes / totalBytes) * 100);
+		} else {
+			return 0;
+		}
+	})();
 
+	let isUploading = false;
 	let modulesLoaded = false;
 
 	onMount(async () => {
@@ -45,94 +51,8 @@
 			const hashArray = Array.from(new Uint8Array(hashBuffer));
 			return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
 		} else {
-			return fallbackSHA256(buffer);
-		}
-	}
-
-	function fallbackSHA256(buffer: ArrayBuffer): string {
-		const byteArray = new Uint8Array(buffer);
-		return sha256(byteArray);
-	}
-
-	async function readChecksumFile(file: Blob): Promise<Map<string, string>> {
-		const text = await file.text();
-		const lines = text.split('\n');
-		const checksums = new Map<string, string>();
-		lines.forEach((line) => {
-			if (line.trim() === '') return;
-			const parts = line.split('  ');
-			if (parts.length === 2) {
-				checksums.set(parts[1].trim(), parts[0].trim());
-			}
-		});
-		return checksums;
-	}
-
-	async function verifyFile(file: Blob, expectedHash: string): Promise<boolean> {
-		const actualHash = await calculateSHA256(file);
-		logMessage(`Verifying file. - Expected: ${expectedHash}, Actual: ${actualHash}`);
-		return actualHash.toLowerCase() === expectedHash.toLowerCase();
-	}
-
-	async function uploadWebsiteFiles(files: Map<string, Blob>): Promise<void> {
-		uploadedFiles = 0;
-		let websiteFilesSize = 0;
-		for (const blob of files.values()) {
-			websiteFilesSize += blob.size;
-		}
-		logMessage(
-			`Starting upload of ${files.size} website files (${formatFileSize(websiteFilesSize)})...`
-		);
-		try {
-			await api.uploadStaticFiles(
-				files,
-				(overall, current) => {
-					uploadedFiles = current;
-					uploadedBytes = Math.round((overall / 100) * websiteFilesSize);
-				},
-				(path, percentage) => {
-					currentFileName = path;
-					const fileBlob = files.get(path);
-					if (fileBlob) {
-						currentFileSize = fileBlob.size;
-						currentFileUploaded = Math.round((percentage / 100) * fileBlob.size);
-					}
-					logMessage(`Uploading: ${path} - ${percentage}%`);
-				}
-			);
-			logMessage(
-				`All ${files.size} website files uploaded successfully (${formatFileSize(websiteFilesSize)})`
-			);
-		} catch (error: any) {
-			throw new Error(`Website files upload failed: ${error.message}`);
-		}
-	}
-
-	async function uploadFirmwareBinary(binary: Blob): Promise<void> {
-		logMessage('Uploading firmware binary...');
-		try {
-			const result = await api.uploadFirmware(binary, (percentage) => {
-				const websiteFilesSize = totalBytes - binary.size;
-				const firmwareBytesUploaded = Math.round((percentage / 100) * binary.size);
-				uploadedBytes = websiteFilesSize + firmwareBytesUploaded;
-			});
-			if (!result.success) {
-				throw new Error(`Failed to upload firmware binary: ${result.message}`);
-			}
-			uploadedBytes = totalBytes;
-			logMessage('Firmware binary uploaded successfully');
-		} catch (error: any) {
-			throw new Error(`Firmware binary upload failed: ${error.message}`);
-		}
-	}
-
-	async function signalWebsiteUpdateComplete(): Promise<void> {
-		logMessage('Signaling website update completion...');
-		try {
-			await api.websiteUpdateComplete();
-			logMessage('Website update completion signaled successfully');
-		} catch (error: any) {
-			throw new Error(`Failed to signal website update completion: ${error.message}`);
+			const byteArray = new Uint8Array(buffer);
+			return sha256(byteArray);
 		}
 	}
 
@@ -155,7 +75,8 @@
 			alertType = 'danger';
 			return;
 		}
-		uploadProgress = 0;
+
+		isUploading = true;
 		logMessage(`Starting OTA update with file: ${file.name}`);
 		try {
 			logMessage('Extracting outer ZIP file...');
@@ -248,6 +169,90 @@
 			alertMessage = err.message;
 			alertType = 'danger';
 		}
+		isUploading = false;
+
+		async function readChecksumFile(file: Blob): Promise<Map<string, string>> {
+			const text = await file.text();
+			const lines = text.split('\n');
+			const checksums = new Map<string, string>();
+			lines.forEach((line) => {
+				if (line.trim() === '') return;
+				const parts = line.split('  ');
+				if (parts.length === 2) {
+					checksums.set(parts[1].trim(), parts[0].trim());
+				}
+			});
+			return checksums;
+		}
+
+		async function verifyFile(file: Blob, expectedHash: string): Promise<boolean> {
+			const actualHash = await calculateSHA256(file);
+			logMessage(`Verifying file. - Expected: ${expectedHash}, Actual: ${actualHash}`);
+			return actualHash.toLowerCase() === expectedHash.toLowerCase();
+		}
+
+		async function uploadWebsiteFiles(files: Map<string, Blob>): Promise<void> {
+			uploadedFiles = 0;
+			let websiteFilesSize = 0;
+			for (const blob of files.values()) {
+				websiteFilesSize += blob.size;
+			}
+			logMessage(
+				`Starting upload of ${files.size} website files (${formatFileSize(websiteFilesSize)})...`
+			);
+			try {
+				await api.uploadStaticFiles(
+					files,
+					(overall, current) => {
+						uploadedFiles = current;
+						uploadedBytes = Math.round((overall / 100) * websiteFilesSize);
+					},
+					(path, percentage) => {
+						currentFileName = path;
+						const fileBlob = files.get(path);
+						if (fileBlob) {
+							currentFileSize = fileBlob.size;
+							currentFileUploaded = Math.round((percentage / 100) * fileBlob.size);
+						}
+						logMessage(`Uploading: ${path} - ${percentage}%`);
+					}
+				);
+				logMessage(
+					`All ${files.size} website files uploaded successfully (${formatFileSize(websiteFilesSize)})`
+				);
+			} catch (error: any) {
+				throw new Error(`Website files upload failed: ${error.message}`);
+			}
+		}
+
+		async function uploadFirmwareBinary(binary: Blob): Promise<void> {
+			logMessage('Uploading firmware binary...');
+			try {
+				const result = await api.uploadFirmware(binary, (percentage) => {
+					const websiteFilesSize = totalBytes - binary.size;
+					const firmwareBytesUploaded = Math.round((percentage / 100) * binary.size);
+					uploadedBytes = websiteFilesSize + firmwareBytesUploaded;
+					logMessage(`Uploading firmware binary: ${percentage}%`);
+				});
+				if (!result.success) {
+					throw new Error(`Failed to upload firmware binary: ${result.message}`);
+				}
+				uploadedBytes = totalBytes;
+				logMessage('Firmware binary uploaded successfully');
+			} catch (error: any) {
+				throw new Error(`Firmware binary upload failed: ${error.message}`);
+			}
+		}
+
+		async function signalWebsiteUpdateComplete(): Promise<void> {
+			logMessage('Signaling website update completion...');
+			try {
+				await api.websiteUpdateComplete();
+				logMessage('Website update completion signaled successfully');
+			} catch (error: any) {
+				throw new Error(`Failed to signal website update completion: ${error.message}`);
+			}
+		}
 	}
 
 	function logMessage(message: string) {
@@ -331,7 +336,6 @@
 					class="form-control"
 					id="firmwareFile"
 					accept=".zip"
-					aria-describedby="firmwareFileHelp"
 					bind:files={firmwareFile}
 					on:change={handleFileChange}
 					disabled={isUploading || $connectionStatus !== 'connected'}
@@ -342,7 +346,7 @@
 			<div class="d-grid gap-2">
 				<button
 					type="submit"
-					class="btn btn-primary"
+					class="btn btn-info button-effect"
 					disabled={$connectionStatus !== 'connected' ||
 						isUploading ||
 						!firmwareFile ||
@@ -352,8 +356,7 @@
 					{#if !modulesLoaded}
 						Loading required modules...
 					{:else if isUploading}
-						<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"
-						></span>
+						<span class="spinner-border spinner-border-sm me-2" role="status"></span>
 						Uploading...
 					{:else}
 						Start OTA Update
@@ -384,9 +387,6 @@
 						: ''}"
 					role="progressbar"
 					style="width: {uploadProgress}%;"
-					aria-valuenow={uploadProgress}
-					aria-valuemin="0"
-					aria-valuemax="100"
 				>
 					{uploadProgress}%
 				</div>
@@ -432,14 +432,7 @@
 				</button>
 
 				<div class="card card-body mt-2">
-					<textarea
-						id="ota-log"
-						class="form-control"
-						rows="8"
-						readonly
-						aria-label="OTA Update Log"
-						value={otaLog}
-					></textarea>
+					<textarea id="ota-log" class="form-control" rows="8" readonly value={otaLog}></textarea>
 				</div>
 			{/if}
 		</div>
@@ -463,15 +456,5 @@
 	#ota-log {
 		font-family: monospace;
 		font-size: 0.875rem;
-	}
-
-	.btn-primary {
-		background-color: #00bfb3;
-		border-color: #00bfb3;
-	}
-
-	.btn-primary:hover:not(:disabled) {
-		background-color: #00897b;
-		border-color: #00897b;
 	}
 </style>

@@ -15,10 +15,10 @@ export const DEFAULT_MONITOR_MESSAGE: MonitorMessage = {
 			rows: {
 				"Position": ["", "", ""],
 				"Travelling Arrow": ["", "", ""],
-				"Lantern": [["front", "", "rear", ""], "", ""],
+				"Lantern": [["", "", "", ""], "", ""],
 				"Gong": ["", "", ""],
 				"Trigger": ["", "", ""],
-				"Door Status": [["front", "", "rear", ""], "", ""],
+				"Door Status": [["", "", "", ""], "", ""],
 				"Latched Floor": [[""], [""], ""],
 				"Messages": [[""], [""], [""]]
 			},
@@ -37,8 +37,8 @@ export const DEFAULT_MONITOR_MESSAGE: MonitorMessage = {
 			title: 'Encoder to Controller',
 			headers: ['Ethernet RX', 'CAN TX', ''],
 			rows: {
-				"Destination Request": ["", [""]],
-				"Door Hold": [[""], [""]]
+				"Destination Request": ["", [""],""],
+				"Door Hold": [[""], [""],""]
 			},
 			row_order: [
 				"Destination Request",

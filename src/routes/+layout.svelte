@@ -90,7 +90,7 @@
 
 <!-- Header Section -->
 <header>
-	<nav class="navbar navbar-expand-lg sticky-top navbar-dark bg-dark">
+	<nav class="navbar navbar-expand-lg fixed-top navbar-dark bg-dark">
 		<div class="container-fluid">
 			<a class="navbar-brand" href="/#/">
 				<img src="/favicon.ico" alt="logo" class="me-2 ms-3" height="32" />
@@ -164,7 +164,7 @@
 </header>
 
 <!-- Main Section -->
-<main class="container flex-grow-1 my-4">
+<main class="container flex-grow-1 my-4" style="padding-top: 70px; min-height: 100vh;">
 	<!-- Common page header with title and connection status -->
 	<header id="header" class="text-center mb-4">
 		<h1>{pageTitle}</h1>

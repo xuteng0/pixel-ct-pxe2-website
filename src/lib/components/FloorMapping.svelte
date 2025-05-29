@@ -299,7 +299,7 @@
 			<div class="d-grid gap-2 mt-4">
 				<button
 					type="submit"
-					class="btn btn-primary button-effect"
+					class="btn btn-info button-effect"
 					disabled={$isUpdating || !floorLabels.length || $connectionStatus !== 'connected'}
 				>
 					{#if $isUpdating}

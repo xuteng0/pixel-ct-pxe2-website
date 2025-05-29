@@ -6,29 +6,29 @@
 	let isMonitoring = false;
 	let isConsoleExpanded = false;
 	let terminalContainer: HTMLElement;
-	const MAX_LOG_ENTRIES = 50;
+	const MAX_LOG_ENTRIES = 100;
+	let copyButton: HTMLButtonElement | null = null;
 
 	$: formattedLogText = $monitor_log
 		.slice(-MAX_LOG_ENTRIES)
-		.map(
-			(entry) =>
-				`[${new Date(entry.timestamp).toLocaleTimeString()}] ${JSON.stringify(entry.message)}`
-		)
+		.map((entry) => {
+			const time = new Date(entry.timestamp).toLocaleTimeString();
+			return `[${time}] ${JSON.stringify(entry.message)}`;
+		})
 		.join('\n');
 
-	function copyLogToClipboard() {
+	function downloadLogAsFile() {
 		if (!formattedLogText) return;
 
-		navigator.clipboard.writeText(formattedLogText).then(() => {
-			const copyButton = document.getElementById('copy-log-button');
-			if (copyButton) {
-				const originalText = copyButton.textContent;
-				copyButton.textContent = 'Copied!';
-				setTimeout(() => {
-					copyButton.textContent = originalText;
-				}, 2000);
-			}
-		});
+		const blob = new Blob([formattedLogText], { type: 'text/plain' });
+		const url = URL.createObjectURL(blob);
+		const a = document.createElement('a');
+		a.href = url;
+		a.download = `log_${new Date().toISOString().replace(/[:.]/g, '-')}.txt`;
+		document.body.appendChild(a);
+		a.click();
+		document.body.removeChild(a);
+		URL.revokeObjectURL(url);
 	}
 
 	function getBadgeClass(value: string | number, fieldName?: string): string {
@@ -82,7 +82,7 @@
 					<h2>{table.title}</h2>
 					{#if i === 0}
 						<button
-							class="btn custom-btn {isMonitoring ? 'btn-danger' : 'btn-success'}"
+							class="btn custom-btn {isMonitoring ? 'btn-danger' : 'btn-info'}"
 							on:click={toggleMonitoring}
 						>
 							{isMonitoring ? 'Stop' : 'Start'}
@@ -137,7 +137,7 @@
 				<h2 class="card-title m-0">Log</h2>
 				<div class="btn-group">
 					<button
-						class="btn custom-btn btn-success"
+						class="btn custom-btn btn-info"
 						on:click={() => (isConsoleExpanded = !isConsoleExpanded)}
 					>
 						{isConsoleExpanded ? 'Hide' : 'Show'}
@@ -157,14 +157,17 @@
 					></textarea>
 					<div class="d-flex justify-content-end mt-2">
 						<button
-							id="copy-log-button"
-							class="btn custom-btn btn-warning me-2"
-							on:click={copyLogToClipboard}
+							id="download-log-button"
+							class="btn custom-btn btn-warning me-2 button-effect"
+							on:click={downloadLogAsFile}
 							disabled={$monitor_log.length === 0}
 						>
-							Copy
+							Download
 						</button>
-						<button class="btn custom-btn btn-danger" on:click={() => monitor_log.set([])}>
+						<button
+							class="btn custom-btn btn-danger button-effect"
+							on:click={() => monitor_log.set([])}
+						>
 							Clear
 						</button>
 					</div>
@@ -204,5 +207,20 @@
 	.custom-btn {
 		min-width: 100px;
 		height: 38px;
+	}
+
+	/* Button effect */
+	.button-effect {
+		transition: all 0.3s ease;
+	}
+
+	.button-effect:hover:not(:disabled) {
+		transform: translateY(-2px);
+		box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+	}
+
+	.button-effect:active:not(:disabled) {
+		transform: translateY(0);
+		box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 	}
 </style>

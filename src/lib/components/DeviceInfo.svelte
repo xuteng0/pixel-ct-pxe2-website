@@ -183,7 +183,7 @@
 
 		<div class="d-grid gap-2">
 			<button
-				class="btn btn-info"
+				class="btn btn-info button-effect"
 				disabled={$connectionStatus !== 'connected' || waitingForReboot || $isUpdating}
 				on:click={refreshDeviceInfo}
 			>
@@ -191,11 +191,13 @@
 			</button>
 
 			{#if editable}
-				<button class="btn btn-warning" disabled={$isUpdating} on:click={saveSettings}>Save</button>
+				<button class="btn btn-warning button-effect" disabled={$isUpdating} on:click={saveSettings}
+					>Save</button
+				>
 			{/if}
 
 			<button
-				class="btn btn-danger"
+				class="btn btn-danger button-effect"
 				disabled={$connectionStatus !== 'connected' || waitingForReboot}
 				on:click={handleReboot}
 			>
@@ -213,5 +215,20 @@
 	.form-control:focus {
 		border-color: #00bfb3;
 		box-shadow: 0 0 0 0.25rem rgba(0, 191, 179, 0.25);
+	}
+
+	/* Button effect */
+	.button-effect {
+		transition: all 0.3s ease;
+	}
+
+	.button-effect:hover:not(:disabled) {
+		transform: translateY(-2px);
+		box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+	}
+
+	.button-effect:active:not(:disabled) {
+		transform: translateY(0);
+		box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 	}
 </style>
