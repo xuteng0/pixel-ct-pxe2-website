@@ -5,6 +5,7 @@
 	import MessageMapping from '$lib/components/MessageMapping.svelte';
 	import NetworkConfig from '$lib/components/NetworkConfig.svelte';
 	import DisabilitySettings from '$lib/components/DisabilitySettings.svelte';
+	import ResetSettings from '$lib/components/ResetSettings.svelte';
 </script>
 
 <svelte:head>
@@ -27,3 +28,5 @@
 <DisabilitySettings />
 
 <NetworkConfig />
+
+<ResetSettings />
