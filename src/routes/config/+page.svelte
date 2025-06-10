@@ -1,3 +1,4 @@
+<!-- src/routes/config/+page.svelte -->
 <script lang="ts">
 	import { connectionStatus } from '$lib/api/rest_store';
 	import DeviceLocation from '$lib/components/DeviceLocation.svelte';

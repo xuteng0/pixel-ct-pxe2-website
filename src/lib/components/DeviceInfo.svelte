@@ -191,14 +191,16 @@
 			</button>
 
 			{#if editable}
-				<button class="btn btn-warning button-effect" disabled={$isUpdating} on:click={saveSettings}
+				<button class="btn btn-warning button-effect" 
+				disabled={$connectionStatus !== 'connected' || waitingForReboot || $isUpdating}
+				on:click={saveSettings}
 					>Save</button
 				>
 			{/if}
 
 			<button
 				class="btn btn-danger button-effect"
-				disabled={$connectionStatus !== 'connected' || waitingForReboot}
+				disabled={$connectionStatus !== 'connected' || waitingForReboot || $isUpdating}
 				on:click={handleReboot}
 			>
 				Reboot

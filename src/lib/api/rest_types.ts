@@ -26,6 +26,8 @@ export interface MappingSettings {
     msg_opts: string[];
     floor_labels: string[];
     btn_labels: string[];
+    floor_btns_f: string[];
+    floor_btns_r: string[];
     btn_opts: string[];
     device_loc_sel: string;
     device_loc_opts: string[];

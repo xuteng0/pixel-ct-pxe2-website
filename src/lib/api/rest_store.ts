@@ -121,6 +121,8 @@ async function fetchAppSettings(): Promise<void> {
         msg_opts: result.mappings?.msg_opts || [],
         floor_labels: result.mappings?.floor_labels || [],
         btn_labels: result.mappings?.btn_labels || [],
+        floor_btns_f: result.mappings?.floor_btns_f || [],
+        floor_btns_r: result.mappings?.floor_btns_r || [],
         btn_opts: result.mappings?.btn_opts || [],
         device_loc_sel: result.mappings?.device_loc_sel || '',
         device_loc_opts: result.mappings?.device_loc_opts || []

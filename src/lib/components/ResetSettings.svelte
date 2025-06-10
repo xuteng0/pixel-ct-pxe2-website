@@ -1,6 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
-	import { isUpdating, connectionStatus, appSettings, fetchAppSettings, resetAppSettings } from '$lib/api/rest_store';
+	import { isUpdating, connectionStatus, appSettings, resetAppSettings } from '$lib/api/rest_store';
 	import Alert from '$lib/components/Alert.svelte';
 
 	let alertMessage: string | null = null;
