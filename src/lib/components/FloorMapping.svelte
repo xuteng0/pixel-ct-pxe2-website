@@ -6,31 +6,49 @@
 	import type { AppSettings } from '$lib/api/rest_types';
 	import Alert from '$lib/components/Alert.svelte';
 
-	// Local state
+	// Local state for inputs
 	let floorInput = '';
 	let frontFloorInput = '';
 	let rearFloorInput = '';
+
+	// Local state for data
 	let floorLabels: string[] = [];
 	let frontFloorButton: string[] = [];
 	let rearFloorButton: string[] = [];
 
+	// UI state
 	let alertMessage: string | null = null;
 	let alertType: 'success' | 'danger' | 'warning' | 'info' | undefined = undefined;
-
-	// Add state for grid visibility
 	let isTableExpanded: boolean = false;
-
-	// Add state for using same buttons as floor labels
 	let useRearFloorLabels: boolean = true;
+
+	// Edit mode state
+	let editingIndex: number | null = null;
+	let editingType: 'floor' | 'front' | 'rear' | null = null;
+	let editValue: string = '';
+
+	// Add state for popover toggling
+	let showExample1 = false;
+	let showExample2 = false;
+
+	// Add reactive logging for debugging
+	$: floorLabels && console.log('floorLabels:', floorLabels);
+	$: frontFloorButton && console.log('frontFloorButton:', frontFloorButton);
+	$: rearFloorButton && console.log('rearFloorButton:', rearFloorButton);
 
 	// Initialize from store once on mount
 	onMount(async () => {
+		await initializeSettings();
+	});
+
+	// Function to initialize settings from appSettings store
+	async function initializeSettings() {
 		while (!$appSettings) {
-			// wait for appSettings to be available
 			console.warn(`FloorMapping: Waiting for appSettings to be available...`);
-			await new Promise((resolve) => setTimeout(resolve, 1000)); // Inline delay
+			await new Promise((resolve) => setTimeout(resolve, 1000));
 		}
 
+		// Initialize floor labels
 		if ($appSettings?.mappings?.floor_labels) {
 			floorLabels = [...$appSettings.mappings.floor_labels];
 			floorInput = labelsToNotation(floorLabels);
@@ -38,12 +56,13 @@
 			console.warn('No floor labels found in app settings');
 		}
 
-		// Initialize front and rear floor button values
+		// Initialize front floor button values
 		if ($appSettings?.mappings?.floor_btns_f) {
 			frontFloorButton = $appSettings.mappings.floor_btns_f;
 			frontFloorInput = labelsToNotation(frontFloorButton);
 		}
 
+		// Initialize rear floor button values
 		if ($appSettings?.mappings?.floor_btns_r) {
 			rearFloorButton = $appSettings.mappings.floor_btns_r;
 			rearFloorInput = labelsToNotation(rearFloorButton);
@@ -51,7 +70,7 @@
 
 		// Check if front and rear buttons match floor labels
 		useRearFloorLabels = areFloorLabelsDifferent();
-	});
+	}
 
 	// Function to check if front and rear buttons differ from floor labels
 	function areFloorLabelsDifferent(): boolean {
@@ -104,16 +123,13 @@
 			const result = await postAppSettings(updatedSettings);
 
 			if (result) {
-				// console.info('Floor labels updated successfully');
 				alertType = 'success';
 				alertMessage = 'Floor settings updated successfully';
 			} else {
 				alertType = 'danger';
 				alertMessage = 'Failed to update floor settings';
-				// console.warn('Floor labels update failed');
 			}
 		} catch (err: any) {
-			// console.error('Error updating floor labels:', err);
 			alertType = 'danger';
 			alertMessage = err.message || 'Failed to update floor settings';
 		}
@@ -133,44 +149,28 @@
 			floorLabels = [...newFloorLabels];
 			floorInput = labelsToNotation(floorLabels); // Update input field
 
-			// If using same buttons, set both front and rear buttons to empty
+			// Handle front and rear floor buttons
 			if (!useRearFloorLabels) {
+				// If not using separate front/rear buttons, clear them
 				frontFloorButton = [];
 				rearFloorButton = [];
 				frontFloorInput = '';
 				rearFloorInput = '';
 			} else {
-				// Generate front floor button labels
-				const newFrontLabels = parseFloorNotation(frontFloorInput);
-				if (newFrontLabels.length > 128) {
-					console.error(`Too many front floor buttons: ${newFrontLabels.length}. Maximum is 128.`);
-					alertType = 'danger';
-					alertMessage = `Too many front floor buttons: ${newFrontLabels.length}. Maximum is 128.`;
-					return;
-				}
-				frontFloorButton = [...newFrontLabels];
+				// Process front floor buttons
+				processFloorButtons('front');
 
-				// Generate rear floor button labels
-				const newRearLabels = parseFloorNotation(rearFloorInput);
-				if (newRearLabels.length > 128) {
-					console.error(`Too many rear floor buttons: ${newRearLabels.length}. Maximum is 128.`);
-					alertType = 'danger';
-					alertMessage = `Too many rear floor buttons: ${newRearLabels.length}. Maximum is 128.`;
-					return;
-				}
-				rearFloorButton = [...newRearLabels];
+				// Process rear floor buttons
+				processFloorButtons('rear');
 
-				// remove duplicate floors
+				// Remove duplicate floors
 				frontFloorButton = frontFloorButton.map((label, i) =>
-					label === floorLabels[i] ? '' : label
-				);
-				rearFloorButton = rearFloorButton.map((label, i) =>
 					label === floorLabels[i] ? '' : label
 				);
 
 				// Update input fields
-				frontFloorInput = labelsToNotation(frontFloorButton); // Update input field
-				rearFloorInput = labelsToNotation(rearFloorButton); // Update input field
+				frontFloorInput = labelsToNotation(frontFloorButton);
+				rearFloorInput = labelsToNotation(rearFloorButton);
 			}
 
 			console.info(
@@ -188,9 +188,88 @@
 		}
 	}
 
+	// Helper function to process floor buttons
+	function processFloorButtons(type: 'front' | 'rear') {
+		const input = type === 'front' ? frontFloorInput : rearFloorInput;
+		const newLabels = parseFloorNotation(input);
+
+		if (newLabels.length > 128) {
+			console.error(`Too many ${type} floor buttons: ${newLabels.length}. Maximum is 128.`);
+			alertType = 'danger';
+			alertMessage = `Too many ${type} floor buttons: ${newLabels.length}. Maximum is 128.`;
+			throw new Error(`Too many ${type} floor buttons`);
+		}
+
+		if (type === 'front') {
+			frontFloorButton = [...newLabels];
+		} else {
+			rearFloorButton = [...newLabels];
+		}
+	}
+
 	// Helper function to get the maximum length of the three arrays
 	function getMaxLength(): number {
 		return Math.max(floorLabels.length, frontFloorButton.length, rearFloorButton.length);
+	}
+
+	// Function to start editing a cell
+	function startEdit(index: number, type: 'floor' | 'front' | 'rear', value: string) {
+		editingIndex = index;
+		editingType = type;
+		editValue = value;
+	}
+
+	// Helper function to update array value - returns a new array
+	function updateArrayValue(array: string[], index: number, value: string): string[] {
+		// Create a copy of the array
+		const newArray = [...array];
+
+		// Ensure the array has enough elements
+		while (index >= newArray.length) {
+			newArray.push('');
+		}
+
+		// Update the value at the specified index
+		newArray[index] = value;
+
+		// Return the new array
+		return newArray;
+	}
+
+	// Function to save edit
+	function saveEdit() {
+		if (editingIndex === null || editingType === null) return;
+
+		if (editingType === 'floor') {
+			floorLabels = updateArrayValue(floorLabels, editingIndex, editValue);
+			floorInput = labelsToNotation(floorLabels);
+		} else if (editingType === 'front') {
+			frontFloorButton = updateArrayValue(frontFloorButton, editingIndex, editValue);
+			frontFloorInput = labelsToNotation(frontFloorButton);
+		} else if (editingType === 'rear') {
+			rearFloorButton = updateArrayValue(rearFloorButton, editingIndex, editValue);
+			rearFloorInput = labelsToNotation(rearFloorButton);
+		}
+
+		cancelEdit();
+	}
+
+	// Function to cancel edit
+	function cancelEdit() {
+		editingIndex = null;
+		editingType = null;
+		editValue = '';
+	}
+
+	// Function to toggle example popovers
+	function toggleExample(num: 1 | 2) {
+		if (num === 1) {
+			showExample1 = !showExample1;
+			showExample2 = false;
+		} else {
+			showExample2 = !showExample2;
+			showExample1 = false;
+		}
 	}
 </script>
 
@@ -201,29 +280,30 @@
 		<form on:submit|preventDefault={sendFloorMapping}>
 			<fieldset disabled={$isUpdating}>
 				<div class="mb-4 {$isUpdating ? 'opacity-50' : ''}">
+					<!-- Instructions -->
 					<div class="alert alert-info mb-3">
 						<h6 class="mb-2 fw-bold">How to Enter Floor Labels:</h6>
-						<ol class="mb-0">
-							<li>Enter floor labels to match the configuration of your display.</li>
-							<li>Use hyphens for ranges, commas to separate labels (e.g., "G,1-10")</li>
+						<ul class="mb-0">
+							<li>Enter Floor Label (PI) as configured in your display.</li>
 							<li>
-								If your project has Front & Rear opening enable the toggle button below to enter
-								your Front & Rear floors.
+								Use hyphens ('-') to define ranges and commas (',') to
+								separate labels. (e.g., G,1-10)
 							</li>
 							<li>
-								If your Front & Rear floors do not share the same index, define both floors in your
-								'Floor Labels' and use a '*' on the respective Front/Rear entries to indicate that
-								there is no opening at that level.
+								If your project has <strong>Front</strong> & <strong>Rear</strong> floors, enable the
+								toggle button below.
 							</li>
-							<li>After entering labels, click "Generate Labels" then "Update Floor Mapping"</li>
-						</ol>
+							<li>
+								After entering labels, click <strong> Generate Labels</strong> then
+								<strong>Update Floor Mapping</strong>"
+							</li>
+						</ul>
 					</div>
 
-					<!-- Notation inputs with responsive layout -->
-					<!-- Floor Labels Notation -->
+					<!-- Floor Labels Input -->
 					<div class="row mb-3">
 						<div class="col-md-3 col-lg-2 mb-2 mb-md-0 d-flex align-items-center">
-							<label for="floorInput" class="form-label mb-0">Floor Labels:</label>
+							<label for="floorInput" class="form-label mb-0">Floor Label (PI):</label>
 						</div>
 						<div class="col-md-9 col-lg-10">
 							<input
@@ -231,12 +311,12 @@
 								class="form-control"
 								id="floorInput"
 								bind:value={floorInput}
-								placeholder="Enter Floor Labels"
+								placeholder="Enter Floor Label (PI)"
 							/>
 						</div>
 					</div>
 
-					<!-- Define Front / Rear Floors -->
+					<!-- Front/Rear Toggle -->
 					<div class="row mb-3">
 						<div class="d-flex flex-column flex-md-row align-items-start align-items-md-center">
 							<label for="useRearFloorLabels" class="form-label mb-2 mb-md-0 me-md-3 text-nowrap">
@@ -254,11 +334,131 @@
 						</div>
 					</div>
 
-					<!-- Front Floor Buttons Notation - show only if not using same buttons -->
+					<!-- Front/Rear Floor Inputs (conditional) -->
 					{#if useRearFloorLabels}
-						<div class="row mb-3">
+						<!-- Front/Rear Instructions -->
+						<div class="alert alert-info mb-3 position-relative">
+						<h6 class="mb-2 fw-bold">How to Enter Front & Rear Floor Button:</h6>
+							<ul class="mb-0">
+								<li>
+									If your touch display has Front & Rear buttons configured on the same index (thru car eleavtor), edit the Front and Rear Floor buttons to assign these buttons to the same Floor Label (PI) index.
+								</li>
+								<li>
+									Alternatively for Front & Rear buttons that do not share the same index, you must define the Rear Floor Buttons only in the table below.
+								</li>
+								<li>
+									Click on the Front/Rear Floor Buttons in the table below to edit.
+								</li>
+								
+								<!-- <button type="button" class="btn btn-sm btn-info mt-2 me-2" on:click={() => toggleExample(1)}>
+									Example 1
+								</button>
+								<button type="button" class="btn btn-sm btn-info mt-2" on:click={() => toggleExample(2)}>
+									Example 2
+								</button> -->
+							 </ul>
+
+							<!-- Example 1 Popover -->
+							{#if showExample1}
+								<div class="popover-container">
+									<div
+										class="popover bs-popover-auto show"
+										style="position: relative; max-width: 100%;"
+									>
+										<div class="popover-header bg-light text-dark">
+											<span class="fw-bold">Example 1:</span> Same index for front & rear floor buttons
+											<button
+												type="button"
+												class="btn-close float-end"
+												on:click={() => (showExample1 = false)}
+												aria-label="Close Example 1"
+											>
+											</button>
+										</div>
+										<div class="popover-body">
+											<table class="table table-sm align-middle csv-table">
+												<tbody>
+													<tr>
+														<th class="pe-2 text-start">PI</th>
+														<td class="csv-cell">G,</td>
+														<td class="csv-cell">1,</td>
+														<td class="csv-cell">2-10</td>
+														<td class="csv-cell"></td>
+													</tr>
+													<tr>
+														<th class="pe-2 text-start">Front</th>
+														<td class="csv-cell"><span class="csv-asterisk">*</span>G,</td>
+														<td class="csv-cell">1F,</td>
+														<td class="csv-cell"><span class="csv-asterisk">*</span>2-10</td>
+														<td class="csv-cell"></td>
+													</tr>
+													<tr>
+														<th class="pe-2 text-start">Rear</th>
+														<td class="csv-cell"><span class="csv-asterisk">*</span>G,</td>
+														<td class="csv-cell">1R,</td>
+														<td class="csv-cell"><span class="csv-asterisk">*</span>2-10</td>
+														<td class="csv-cell"></td>
+													</tr>
+												</tbody>
+											</table>
+										</div>
+									</div>
+								</div>
+							{/if}
+
+							<!-- Example 2 Popover -->
+							{#if showExample2}
+								<div class="popover-container">
+									<div
+										class="popover bs-popover-auto show"
+										style="position: relative; max-width: 100%;"
+									>
+										<div class="popover-header bg-light text-dark">
+											<span class="fw-bold">Example 2:</span> Separate indices for front & rear floor buttons
+											<button
+												type="button"
+												class="btn-close float-end"
+												on:click={() => (showExample2 = false)}
+												aria-label="Close Example 2"
+											>
+											</button>
+										</div>
+										<div class="popover-body">
+											<table class="table table-bordered table-sm align-middle csv-table">
+												<tbody>
+													<tr>
+														<th class="pe-2 text-start">PI</th>
+														<td class="csv-cell">G,</td>
+														<td class="csv-cell">1F,</td>
+														<td class="csv-cell">1R,</td>
+														<td class="csv-cell">2-10</td>
+													</tr>
+													<tr>
+														<th class="pe-2 text-start">Front</th>
+														<td class="csv-cell"><span class="csv-asterisk">*</span>G,</td>
+														<td class="csv-cell">1F,</td>
+														<td class="csv-cell"><span class="csv-asterisk">*</span>1R,</td>
+														<td class="csv-cell"><span class="csv-asterisk">*</span>2-10</td>
+													</tr>
+													<tr>
+														<th class="pe-2 text-start">Rear</th>
+														<td class="csv-cell"><span class="csv-asterisk">*</span>G,</td>
+														<td class="csv-cell"><span class="csv-asterisk">*</span>1F,</td>
+														<td class="csv-cell">1R,</td>
+														<td class="csv-cell"><span class="csv-asterisk">*</span>2-10</td>
+													</tr>
+												</tbody>
+											</table>
+										</div>
+									</div>
+								</div>
+							{/if}
+						</div>
+
+						<!-- Front Floor Input -->
+						<!-- <div class="row mb-3">
 							<div class="col-md-3 col-lg-2 mb-2 mb-md-0 d-flex align-items-center">
-								<label for="frontFloorInput" class="form-label mb-0">Front Floors:</label>
+								<label for="frontFloorInput" class="form-label mb-0">Front Floor Buttons:</label>
 							</div>
 							<div class="col-md-9 col-lg-10">
 								<input
@@ -266,15 +466,14 @@
 									class="form-control"
 									id="frontFloorInput"
 									bind:value={frontFloorInput}
-									placeholder="e.g. 1-10,G,L,B1-B2"
 								/>
 							</div>
-						</div>
+						</div> -->
 
-						<!-- Rear Floor Buttons Notation - show only if not using same buttons -->
-						<div class="row mb-3">
+						<!-- Rear Floor Input -->
+						<!-- <div class="row mb-3">
 							<div class="col-md-3 col-lg-2 mb-2 mb-md-0 d-flex align-items-center">
-								<label for="rearFloorInput" class="form-label mb-0">Rear Floors:</label>
+								<label for="rearFloorInput" class="form-label mb-0">Rear Floor Buttons:</label>
 							</div>
 							<div class="col-md-9 col-lg-10">
 								<input
@@ -282,10 +481,9 @@
 									class="form-control"
 									id="rearFloorInput"
 									bind:value={rearFloorInput}
-									placeholder="e.g. 1-10,G,L,B1-B2"
 								/>
 							</div>
-						</div>
+						</div> -->
 					{/if}
 
 					<!-- Generate Labels Button -->
@@ -294,9 +492,11 @@
 							Generate Labels
 						</button>
 					</div>
-					<!-- Floor Labels & Buttons section with accordion -->
+
+					<!-- Floor Mapping Table Accordion -->
 					<div class="accordion mt-4" id="floorLabelsAccordion">
 						<div class="accordion-item">
+							<!-- Accordion Header -->
 							<h2 class="accordion-header" id="floorLabelsHeading">
 								<button
 									class="accordion-button {!isTableExpanded ? 'collapsed' : ''}"
@@ -308,6 +508,8 @@
 									<span class="fw-bold">Floor Mapping Table</span>
 								</button>
 							</h2>
+
+							<!-- Accordion Content -->
 							<div
 								id="floorLabelsContent"
 								class="accordion-collapse collapse {isTableExpanded ? 'show' : ''}"
@@ -318,46 +520,91 @@
 										<p class="text-muted text-center p-3">No labels or buttons defined</p>
 									{:else}
 										<div class="table-container">
-											<table class="table table-\\\\\ table-hover mb-0">
+											<!-- Floor Mapping Table -->
+											<table class="table table-hover mb-0">
+												<!-- Table Header -->
 												<thead class="table-light sticky-header">
 													<tr class="text-center">
 														<th scope="col" class="col-3"
 															>Index <span class="badge bg-primary">{getMaxLength()}</span></th
 														>
 														<th scope="col" class="col-3"
-															>Floor Label <span class="badge bg-primary">{floorLabels.length}</span
+															>Floor Label (PI) <span class="badge bg-primary"
+																>{floorLabels.length}</span
 															></th
 														>
 														<th scope="col" class="col-3"
-															>Front Floor <span class="badge bg-primary"
+															>Front Floor Buttons <span class="badge bg-primary"
 																>{frontFloorButton.length}</span
 															></th
 														>
 														<th scope="col" class="col-3"
-															>Rear Floor <span class="badge bg-primary"
+															>Rear Floor Buttons <span class="badge bg-primary"
 																>{rearFloorButton.length}</span
 															></th
 														>
 													</tr>
 												</thead>
+
+												<!-- Table Body -->
 												<tbody>
 													{#if isTableExpanded}
 														{#each Array(getMaxLength()) as _, i}
 															<tr>
 																<td class="text-center">{i + 1}</td>
-																<td class="text-center">
-																	{#if i < floorLabels.length}
-																		<span class="">{floorLabels[i]}</span>
+																<!-- Floor Label Cell -->
+																<td
+																	class="text-center floor-cell"
+																	on:click={() =>
+																		startEdit(
+																			i,
+																			'floor',
+																			i < floorLabels.length ? floorLabels[i] : ''
+																		)}
+																	class:empty-cell={!floorLabels[i]}
+																>
+																	{#if i < floorLabels.length && floorLabels[i]}
+																		{floorLabels[i]}
+																	{:else}
+																		<span class="text-muted">-</span>
 																	{/if}
 																</td>
-																<td class="text-center">
-																	{#if i < frontFloorButton.length}
-																		<span class="">{frontFloorButton[i]}</span>
+																<!-- Front Floor Button Cell -->
+																<td
+																	class="text-center floor-cell"
+																	on:click={() =>
+																		useRearFloorLabels &&
+																		startEdit(
+																			i,
+																			'front',
+																			i < frontFloorButton.length ? frontFloorButton[i] : ''
+																		)}
+																	class:empty-cell={!frontFloorButton[i]}
+																	class:disabled-cell={!useRearFloorLabels}
+																>
+																	{#if i < frontFloorButton.length && frontFloorButton[i]}
+																		{frontFloorButton[i]}
+																	{:else}
+																		<span class="text-muted">-</span>
 																	{/if}
 																</td>
-																<td class="text-center">
-																	{#if i < rearFloorButton.length}
-																		<span class="">{rearFloorButton[i]}</span>
+																<!-- Rear Floor Button Cell -->
+																<td
+																	class="text-center floor-cell"
+																	on:click={() =>
+																		useRearFloorLabels &&
+																		startEdit(
+																			i,
+																			'rear',
+																			i < rearFloorButton.length ? rearFloorButton[i] : ''
+																		)}
+																	class:empty-cell={!rearFloorButton[i]}
+																	class:disabled-cell={!useRearFloorLabels}
+																>
+																	{#if i < rearFloorButton.length && rearFloorButton[i]}
+																		{rearFloorButton[i]}
+																	{:else}
+																		<span class="text-muted">-</span>
 																	{/if}
 																</td>
 															</tr>
@@ -379,7 +626,6 @@
 							</div>
 						</div>
 					</div>
-					<!-- </div> -->
 				</div>
 			</fieldset>
 
@@ -400,6 +646,8 @@
 				</button>
 			</div>
 		</form>
+
+		<!-- Alert Messages -->
 		{#if alertMessage}
 			<Alert
 				type={alertType}
@@ -411,6 +659,52 @@
 		{/if}
 	</div>
 </section>
+
+<!-- Edit Modal -->
+{#if editingIndex !== null && editingType !== null}
+	<div class="modal-backdrop fade show"></div>
+	<div class="modal d-block" tabindex="-1">
+		<div class="modal-dialog modal-dialog-centered">
+			<div class="modal-content">
+				<div class="modal-header">
+					<h5 class="modal-title">
+						Edit {editingType === 'floor'
+							? 'Floor Label'
+							: editingType === 'front'
+								? 'Front Floor Button'
+								: 'Rear Floor Button'}
+					</h5>
+					<button
+						type="button"
+						class="btn-close"
+						on:click={cancelEdit}
+						aria-label="Close edit dialog"
+					>
+					</button>
+				</div>
+				<div class="modal-body">
+					<div class="mb-3">
+						<label for="editValueInput" class="form-label">
+							Value for position {editingIndex + 1}:
+						</label>
+						<input
+							type="text"
+							class="form-control"
+							id="editValueInput"
+							bind:value={editValue}
+							maxlength="8"
+							autocomplete="off"
+						/>
+					</div>
+				</div>
+				<div class="modal-footer">
+					<button type="button" class="btn btn-secondary" on:click={cancelEdit}> Cancel </button>
+					<button type="button" class="btn btn-primary" on:click={saveEdit}> Save </button>
+				</div>
+			</div>
+		</div>
+	</div>
+{/if}
 
 <style>
 	h2 {
@@ -502,4 +796,81 @@
 		background-color: #e6f7f6;
 		color: #00a59a;
 	}
+
+	.csv-table {
+		width: auto;
+		background-color: transparent;
+	}
+	.csv-table th,
+	.csv-table td {
+		background-color: transparent !important;
+	}
+	.csv-cell {
+		width: 4ch;
+		text-align: right;
+		white-space: nowrap;
+		font-family: inherit;
+	}
+	.csv-asterisk {
+		color: #d63384; /* Bootstrap pink or use your preferred highlight */
+		font-weight: bold;
+	}
+
+	/* Table cell styles */
+	.floor-cell {
+		cursor: pointer;
+		padding: 0.75rem;
+		transition: background-color 0.2s;
+	}
+
+	.floor-cell:hover {
+		background-color: rgba(0, 191, 179, 0.1);
+	}
+
+	.empty-cell {
+		font-style: italic;
+	}
+
+	.disabled-cell {
+		cursor: not-allowed;
+		opacity: 0.5;
+	}
+
+	/* Modal backdrop */
+	/* .modal-backdrop {
+		z-index: 1040;
+	} */
+
+	/* .modal {
+		z-index: 1050;
+	} */
+
+	/* Popover styling */
+	.popover-container {
+		position: absolute;
+		/* top: 100%; */
+		/* left: 50%; */
+		/* transform: translateX(-50%); */
+		/* width: 100%; */
+		/* max-width: 500px; */
+		/* z-index: 1030; */
+		/* margin-top: -10px; */
+	}
+
+	/* .popover {
+		box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
+		border: 1px solid rgba(0, 0, 0, 0.15);
+		position: relative;
+	} */
+
+	/* .popover-header {
+		background-color: #f0f9f9;
+		border-bottom: 1px solid #e2f3f3;
+		color: #00a59a;
+		padding: 0.5rem 0.75rem;
+	} */
+
+	/* .popover-body {
+		padding: 0.5rem 0.75rem;
+	} */
 </style>
