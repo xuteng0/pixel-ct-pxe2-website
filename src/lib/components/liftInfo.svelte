@@ -35,8 +35,8 @@
 		const val = String(value).toLowerCase();
 		const field = fieldName?.toLowerCase();
 
-		if (val.includes('up') || val.includes('open') || val === 'on') return 'text-bg-success';
-		if (val.includes('down') || val.includes('clos') || val === 'off') return 'text-bg-primary';
+		if (val.includes('up') || val.includes('opening') || val === 'on') return 'text-bg-success';
+		if (val.includes('down') || val.includes('closing') || val === 'off') return 'text-bg-primary';
 		if (val === 'front') return 'text-bg-success';
 		if (val === 'rear') return 'text-bg-primary';
 		if (val === 'on') return 'text-bg-warning';
