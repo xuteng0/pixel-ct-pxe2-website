@@ -152,20 +152,27 @@ async function fetchProductionSettings(): Promise<void> {
     'Fetch Production Settings'
   );
 
-  const fv_result = await safeApiCall<any>(
-    () => api.getFirmwareVersion(),
-    'Failed to fetch firmware version',
-    'Fetch Firmware Version'
-  );
+  // console.log('Production Settings Result:', prod_result);
 
+  // If production settings don't include fv, fetch it separately
+  if (prod_result && !prod_result.fv) {
+    const fv_result = await safeApiCall<any>(
+      () => api.getFirmwareVersion(),
+      'Failed to fetch firmware version',
+      'Fetch Firmware Version'
+    );
+    
+    if (fv_result) {
+      prod_result.fv = fv_result.fv || fv_result;
+    }
+  }
 
-  if (prod_result !== null && fv_result !== null) {
-    // console.log('Content Received:', prod_result, fv_result);
+  if (prod_result !== null) {
     const transformedResult: ProductionSettings = {
       sn: prod_result.sn || '',
       eth_mac: prod_result.eth_mac || '',
       wifi_mac: prod_result.wifi_mac || '',
-      fv: fv_result.fv || ''
+      fv: prod_result.fv || ''
     };
 
     productionSettings.set(transformedResult);

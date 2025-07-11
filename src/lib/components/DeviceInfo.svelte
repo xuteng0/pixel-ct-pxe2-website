@@ -9,6 +9,7 @@
 		connectionStatus,
 		fetchAllSettings,
 		postProductionSettings,
+		resetProductionSettings,
 		rebootDevice
 	} from '$lib/api/rest_store';
 
@@ -77,6 +78,25 @@
 			}
 		} catch (error: any) {
 			errorMessage = error?.message || 'Failed to save settings';
+		}
+	}
+
+	// Function to reset production settings
+	async function resetSettings() {
+		try {
+			const success = await resetProductionSettings();
+			if (success) {
+				successMessage = 'Production settings reset successfully';
+				// Refresh local state with reset values
+				sn = $productionSettings?.sn || '';
+				eth_mac = $productionSettings?.eth_mac || '';
+				wifi_mac = $productionSettings?.wifi_mac || '';
+				fv = $productionSettings?.fv || '';
+			} else {
+				throw new Error('Failed to reset production settings');
+			}
+		} catch (error: any) {
+			errorMessage = error?.message || 'Failed to reset production settings';
 		}
 	}
 
@@ -191,11 +211,18 @@
 			</button>
 
 			{#if editable}
-				<button class="btn btn-warning button-effect" 
+				<button class="btn btn-success button-effect" 
 				disabled={$connectionStatus !== 'connected' || waitingForReboot || $isUpdating}
 				on:click={saveSettings}
 					>Save</button
 				>
+				<button
+					class="btn btn-warning button-effect"
+					disabled={$connectionStatus !== 'connected' || waitingForReboot || $isUpdating}
+					on:click={resetSettings}
+				>
+					Reset
+				</button>
 			{/if}
 
 			<button
