@@ -7,6 +7,8 @@ export interface ProtocolSelection {
     input: string[];
     output: string[];
     io_func: string[];
+    demo_mode?:string;
+    demo_opts?: string[]; 
 }
 
 export interface NetworkSettings {
