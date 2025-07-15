@@ -103,7 +103,9 @@ async function fetchAppSettings(): Promise<void> {
       ptc_sel: {
         input: result.ptc_sel?.input || [],
         output: result.ptc_sel?.output || [],
-        io_func: result.ptc_sel?.io_func || []
+        io_func: result.ptc_sel?.io_func || [],
+        demo_mode: result.ptc_sel?.demo_mode || '',
+        demo_opts: result.ptc_sel?.demo_opts || []
       },
       network: {
         eth_ip: result.network?.eth_ip || '',

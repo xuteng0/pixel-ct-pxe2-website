@@ -20,7 +20,7 @@
 
 		if ($appSettings.ptc_sel?.demo_mode && ($appSettings.ptc_sel?.demo_opts?.length ?? 0) > 0) {
 			// Get demo mode options from protocol selection input options
-			demoModeOptions = $appSettings.ptc_sel.input;
+			demoModeOptions = $appSettings.ptc_sel.demo_opts || [];
 			showDemoMode = true;
 
 			// Set initial selection from app settings or default to first option
@@ -76,58 +76,58 @@
 </script>
 
 {#if showDemoMode}
-<section class="card shadow-sm p-3 mb-4 bg-body rounded">
-	<div class="card-body">
-		<h2 class="card-title">Demo Mode</h2>
+	<section class="card shadow-sm p-3 mb-4 bg-body rounded">
+		<div class="card-body">
+			<h2 class="card-title">Demo Mode</h2>
 
-		<form on:submit|preventDefault={handleUpdate}>
-			<fieldset disabled={$isUpdating || $connectionStatus !== 'connected'}>
-				<div class="mb-4 {$isUpdating ? 'opacity-50' : ''}">
-					<div class="alert alert-info mb-3">
-						<p class="mb-0">
-							Select the demo mode from the dropdown menu and click "Update" to save.
-						</p>
+			<form on:submit|preventDefault={handleUpdate}>
+				<fieldset disabled={$isUpdating || $connectionStatus !== 'connected'}>
+					<div class="mb-4 {$isUpdating ? 'opacity-50' : ''}">
+						<div class="alert alert-info mb-3">
+							<p class="mb-0">
+								Select the demo mode from the dropdown menu and click "Update" to save.
+							</p>
+						</div>
+
+						<div class="mb-3">
+							<label for="demo-mode-select" class="form-label">Demo Mode</label>
+							<select
+								id="demo-mode-select"
+								class="form-select"
+								bind:value={selectedDemoMode}
+								aria-label="Demo mode selection"
+							>
+								{#each demoModeOptions as option}
+									<option value={option}>{option}</option>
+								{/each}
+							</select>
+						</div>
+
+						<div class="d-grid gap-2 mt-4">
+							<button
+								type="submit"
+								class="btn btn-info button-effect"
+								disabled={$isUpdating || $connectionStatus !== 'connected' || !selectedDemoMode}
+							>
+								Update Demo Mode
+							</button>
+						</div>
 					</div>
+				</fieldset>
+			</form>
 
-					<div class="mb-3">
-						<label for="demo-mode-select" class="form-label">Demo Mode</label>
-						<select
-							id="demo-mode-select"
-							class="form-select"
-							bind:value={selectedDemoMode}
-							aria-label="Demo mode selection"
-						>
-							{#each demoModeOptions as option}
-								<option value={option}>{option}</option>
-							{/each}
-						</select>
-					</div>
-
-					<div class="d-grid gap-2 mt-4">
-						<button
-							type="submit"
-							class="btn btn-info button-effect"
-							disabled={$isUpdating || $connectionStatus !== 'connected' || !selectedDemoMode}
-						>
-							Update Demo Mode
-						</button>
-					</div>
-				</div>
-			</fieldset>
-		</form>
-
-		{#if alertMessage}
-			<Alert
-				type={alertType}
-				message={alertMessage}
-				dismissible={true}
-				autoDismiss={true}
-				dismissTimeout={5000}
-				on:dismiss={() => (alertMessage = null)}
-			/>
-		{/if}
-	</div>
-</section>
+			{#if alertMessage}
+				<Alert
+					type={alertType}
+					message={alertMessage}
+					dismissible={true}
+					autoDismiss={true}
+					dismissTimeout={5000}
+					on:dismiss={() => (alertMessage = null)}
+				/>
+			{/if}
+		</div>
+	</section>
 {/if}
 
 <style>
