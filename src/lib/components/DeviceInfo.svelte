@@ -22,6 +22,7 @@
 	let wifi_mac = '';
 	let fv = '';
 	let ptc = '';
+	let sha = '';
 	let waitingForReboot = false;
 	let successMessage = '';
 	let errorMessage = '';
@@ -39,6 +40,7 @@
 		eth_mac = $productionSettings?.eth_mac || '';
 		wifi_mac = $productionSettings?.wifi_mac || '';
 		fv = $productionSettings?.fv || '';
+		sha = $productionSettings?.sha || '';
 	});
 
 	// Function to refresh device information
@@ -56,6 +58,7 @@
 			wifi_mac = $productionSettings?.wifi_mac || '';
 			fv = $productionSettings?.fv || '';
 			ptc = $appSettings?.ptc_sel?.input?.[0] || '';
+			sha = $productionSettings?.sha || '';
 		} catch (error: any) {
 			console.error('Error refreshing device info:', error); // Debug error
 			errorMessage = error?.message || 'Failed to refresh device information';
@@ -92,6 +95,7 @@
 				eth_mac = $productionSettings?.eth_mac || '';
 				wifi_mac = $productionSettings?.wifi_mac || '';
 				fv = $productionSettings?.fv || '';
+				sha = $productionSettings?.sha || '';
 			} else {
 				throw new Error('Failed to reset production settings');
 			}
@@ -198,6 +202,14 @@
 						<span>{ptc || 'waiting...'}</span>
 					</td>
 				</tr>
+				{#if editable}
+					<tr>
+						<th scope="row">SHA</th>
+						<td>
+							<span>{sha || 'waiting...'}</span>
+						</td>
+					</tr>
+				{/if}
 			</tbody>
 		</table>
 

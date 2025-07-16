@@ -61,6 +61,7 @@ export interface ProductionSettings {
     eth_mac: string;      // Ethernet MAC Address
     wifi_mac: string;     // WiFi MAC Address
     fv: string;           // Firmware Version
+    sha: string;          // SHA256 Hash of the firmware
 }
 
 /**

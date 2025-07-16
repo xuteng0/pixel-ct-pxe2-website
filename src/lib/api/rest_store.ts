@@ -163,7 +163,7 @@ async function fetchProductionSettings(): Promise<void> {
       'Failed to fetch firmware version',
       'Fetch Firmware Version'
     );
-    
+
     if (fv_result) {
       prod_result.fv = fv_result.fv || fv_result;
     }
@@ -174,7 +174,8 @@ async function fetchProductionSettings(): Promise<void> {
       sn: prod_result.sn || '',
       eth_mac: prod_result.eth_mac || '',
       wifi_mac: prod_result.wifi_mac || '',
-      fv: prod_result.fv || ''
+      fv: prod_result.fv || '',
+      sha: prod_result.sha || ''
     };
 
     productionSettings.set(transformedResult);
