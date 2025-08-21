@@ -52,5 +52,6 @@ export interface WebSocketClient {
         method: K,
         callback: (message: WebSocketMessageMap[K]) => void
     ): () => void;
-    getStatus(): 'connected' | 'disconnected' | 'connecting';
+    isConnected: import('svelte/store').Writable<boolean>;
+    subscribedTopics: import('svelte/store').Writable<Set<WebSocketTopic>>;
 }

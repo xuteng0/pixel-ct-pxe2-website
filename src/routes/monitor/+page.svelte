@@ -1,25 +1,21 @@
 <!-- src/routes/monitor/+page.svelte -->
 <script lang="ts">
+	import { connectionStatus } from '$lib/api/rest_store';
 	import LiftInfo from '$lib/components/liftInfo.svelte';
-
-let liftInfoComponent; // Reference to component
-
-function updateLift() {
-  liftInfoComponent.updateLiftData({
-	timestamp: "0x" + Math.floor(Date.now() / 1000).toString(16).toUpperCase(),
-	floor_label: "L3",
-	// Other fields to update...
-  });
-}
 </script>
 
 <svelte:head>
 	<title>Monitor - CT-PX2 Encoder</title>
 </svelte:head>
 
-<LiftInfo bind:this={liftInfoComponent} />
+<!-- Connection Status Alert -->
+{#if $connectionStatus !== 'connected' && !import.meta.env.DEV}
+	<div class="alert alert-warning" role="alert">
+		Device is not connected. Lift Information cannot be updated.
+	</div>
+{/if}
 
-<!-- <div class="alert alert-info">Monitor page is under development.</div> -->
+<LiftInfo />
 
 <style>
 </style>

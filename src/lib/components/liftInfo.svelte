@@ -2,8 +2,32 @@
 	import { MONITOR_UPDATE_TOPIC } from '$lib/api/ws_types';
 	import { wsClient } from '$lib/api/ws_client';
 	import { monitor_status, monitor_log } from '$lib/api/ws_store';
+	import { get } from 'svelte/store';
 
-	let isMonitoring = false;
+
+	// Reactive monitoring state - uses the subscribedTopics store
+	$: subscribedTopics = wsClient.subscribedTopics;
+	$: isMonitoring = $subscribedTopics.has(MONITOR_UPDATE_TOPIC);
+
+	async function startMonitoring() {
+		if (!get(wsClient.isConnected)) {
+			console.warn('WebSocket not connected. Attempting to connect...');
+			try {
+				await wsClient.connect(`ws://${location.host}/api/ws`);
+				console.log('WebSocket connected.');
+			} catch (err) {
+				console.error('WebSocket connection failed:', err);
+				return;
+			}
+		}
+		wsClient.subscribe(MONITOR_UPDATE_TOPIC);
+		console.log('[monitor_status] Subscribed to', MONITOR_UPDATE_TOPIC);
+	}
+
+	function stopMonitoring() {
+		wsClient.unsubscribe(MONITOR_UPDATE_TOPIC);
+		console.log('[monitor_status] Unsubscribed from', MONITOR_UPDATE_TOPIC);
+	}
 	let isConsoleExpanded = false;
 	let terminalContainer: HTMLElement;
 	const MAX_LOG_ENTRIES = 100;
@@ -50,27 +74,13 @@
 	}
 
 	async function toggleMonitoring() {
-		isMonitoring = !isMonitoring;
-
-		if (wsClient.getStatus() !== 'connected') {
-			console.warn('WebSocket not connected. Attempting to connect...');
-			try {
-				await wsClient.connect(`ws://${location.host}/api/ws`);
-				console.log('WebSocket connected.');
-			} catch (err) {
-				console.error('WebSocket connection failed:', err);
-				return;
-			}
+		if (isMonitoring) {
+			stopMonitoring();
+		} else {
+			await startMonitoring();
 		}
-
-		wsClient.send({
-			method: isMonitoring ? 'subscribe' : 'unsubscribe',
-			topic: MONITOR_UPDATE_TOPIC
-		});
-		console.log(
-			`[monitor_status] ${isMonitoring ? 'Subscribed to' : 'Unsubscribed from'} ${MONITOR_UPDATE_TOPIC}`
-		);
 	}
+
 </script>
 
 <div>
