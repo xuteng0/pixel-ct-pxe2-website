@@ -21,6 +21,7 @@
 	// where the outer array index represents the row (0-indexed)
 	type SelectedMessageIndices = number[][];
 
+
 	// Track selected indices for each row
 	let selectedIndices: SelectedMessageIndices = Array(ROW_COUNT)
 		.fill(null)
@@ -32,6 +33,7 @@
 
 	let alertMessage: string | null = null;
 	let alertType: 'success' | 'danger' | 'warning' | 'info' | undefined = undefined;
+	let showMessageMapping: boolean = false;
 
 	// Assign messageOptions and messageItems once on mount
 	onMount(async () => {
@@ -42,13 +44,15 @@
 		}
 
 		if ($appSettings.mappings?.msg_opts && $appSettings.mappings?.msgs) {
+			showMessageMapping = true;
 			messageOptions = $appSettings.mappings.msg_opts;
 			console.info('Message options:', messageOptions);
 
 			// Ensure selectedIndices has ROW_COUNT rows, filling missing rows with empty arrays
+			const msgsArr = $appSettings.mappings.msgs || [];
 			selectedIndices = Array.from(
 				{ length: ROW_COUNT },
-				(_, i) => $appSettings.mappings.msgs[i] || []
+				(_, i) => msgsArr[i] || []
 			);
 			console.info('Selected indices:', selectedIndices);
 
@@ -61,6 +65,9 @@
 			});
 
 			console.info('Message items:', messageItems);
+		} else {
+			showMessageMapping = false;
+			console.info('Message mapping info not available, hiding component');
 		}
 	});
 
@@ -160,6 +167,7 @@
 	}
 </script>
 
+{#if showMessageMapping}
 <section class="card shadow-sm p-3 mb-4 bg-body rounded">
 	<div class="card-body">
 		<h2 class="card-title">Message Mapping</h2>
@@ -237,6 +245,7 @@
 		</div> -->
 	</div>
 </section>
+{/if}
 
 <style>
 	h2 {

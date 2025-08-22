@@ -8,6 +8,7 @@
 	import NetworkConfig from '$lib/components/NetworkConfig.svelte';
 	import DisabilitySettings from '$lib/components/DisabilitySettings.svelte';
 	import ResetSettings from '$lib/components/ResetSettings.svelte';
+	import IoSettings from '$lib/components/IOSettings.svelte';
 </script>
 
 <svelte:head>
@@ -24,6 +25,8 @@
 <DemoMode />
 
 <DeviceLocation />
+
+<IoSettings />
 
 <FloorMapping />
 

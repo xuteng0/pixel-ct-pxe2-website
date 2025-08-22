@@ -24,15 +24,15 @@ export interface NetworkSettings {
 }
 
 export interface MappingSettings {
-    msgs: number[][];
-    msg_opts: string[];
-    floor_labels: string[];
-    btn_labels: string[];
-    floor_btns_f: string[];
-    floor_btns_r: string[];
-    btn_opts: string[];
-    device_loc_sel: string;
-    device_loc_opts: string[];
+    msgs?: number[][];
+    msg_opts?: string[];
+    floor_labels?: string[];
+    btn_labels?: string[];
+    floor_btns_f?: string[];
+    floor_btns_r?: string[];
+    btn_opts?: string[];
+    device_loc_sel?: string;
+    device_loc_opts?: string[];
 }
 
 export interface PixelEthernetSettings {
@@ -50,7 +50,7 @@ export interface AppSettings {
     network: NetworkSettings;
     mappings: MappingSettings;
     pxl_eth: PixelEthernetSettings;
-    disability: DisabilitySettings; // Added disability property
+    disability?: DisabilitySettings; 
 }
 
 /**

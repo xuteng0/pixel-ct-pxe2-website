@@ -4,10 +4,12 @@
 	import type { AppSettings } from '$lib/api/rest_types';
 	import Alert from '$lib/components/Alert.svelte';
 
+
 	let locationOptions: string[] = [];
 	let selectedLocation: string = '';
 	let alertMessage: string | null = null;
 	let alertType: 'success' | 'danger' | 'warning' | 'info' | undefined = undefined;
+	let showDeviceLocation: boolean = false;
 
 	onMount(async () => {
 		while (!$appSettings) {
@@ -16,22 +18,24 @@
 			await new Promise((resolve) => setTimeout(resolve, 500)); // Inline delay
 		}
 
-		if ($appSettings.mappings?.device_loc_opts) {
-			// Get location options from app settings
-			locationOptions = $appSettings.mappings.device_loc_opts;
+		const mappings = $appSettings.mappings;
+		if (mappings && mappings.device_loc_sel && mappings.device_loc_opts && mappings.device_loc_opts.length > 0) {
+			// Show the component only if both device_loc_sel and device_loc_opts are present
+			showDeviceLocation = true;
+			locationOptions = mappings.device_loc_opts;
 
 			// Set initial selection from app settings or default to first option
-			if (
-				$appSettings.mappings?.device_loc_sel &&
-				locationOptions.includes($appSettings.mappings.device_loc_sel)
-			) {
-				selectedLocation = $appSettings.mappings.device_loc_sel;
-			} else if (locationOptions.length > 0) {
+			if (locationOptions.includes(mappings.device_loc_sel)) {
+				selectedLocation = mappings.device_loc_sel;
+			} else {
 				selectedLocation = locationOptions[0];
 			}
 
 			console.info('Location options:', locationOptions);
 			console.info('Selected location:', selectedLocation);
+		} else {
+			showDeviceLocation = false;
+			console.info('Device location info not available, hiding component');
 		}
 	});
 
@@ -68,6 +72,7 @@
 	}
 </script>
 
+{#if showDeviceLocation}
 <section class="card shadow-sm p-3 mb-4 bg-body rounded">
 	<div class="card-body">
 		<h2 class="card-title">Device Location</h2>
@@ -120,6 +125,7 @@
 		{/if}
 	</div>
 </section>
+{/if}
 
 <style>
 	h2 {

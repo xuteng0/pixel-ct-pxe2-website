@@ -112,31 +112,33 @@ async function fetchAppSettings(): Promise<void> {
         eth_gateway: result.network?.eth_gateway || '',
         eth_netmask: result.network?.eth_netmask || '',
         eth_multicast_ip: result.network?.eth_multicast_ip || '',
-        eth_multicast_port: result.network?.eth_multicast_port || '', // Add missing property
+        eth_multicast_port: result.network?.eth_multicast_port || '',
         eth_dhcp: result.network?.eth_dhcp || false,
         wifi_ip: result.network?.wifi_ip || '',
         wifi_gateway: result.network?.wifi_gateway || '',
         wifi_netmask: result.network?.wifi_netmask || ''
       },
       mappings: {
-        msgs: result.mappings?.msgs || [],
-        msg_opts: result.mappings?.msg_opts || [],
-        floor_labels: result.mappings?.floor_labels || [],
-        btn_labels: result.mappings?.btn_labels || [],
-        floor_btns_f: result.mappings?.floor_btns_f || [],
-        floor_btns_r: result.mappings?.floor_btns_r || [],
-        btn_opts: result.mappings?.btn_opts || [],
-        device_loc_sel: result.mappings?.device_loc_sel || '',
-        device_loc_opts: result.mappings?.device_loc_opts || []
+        ...(typeof result.mappings?.msgs !== 'undefined' && { msgs: result.mappings.msgs }),
+        ...(typeof result.mappings?.msg_opts !== 'undefined' && { msg_opts: result.mappings.msg_opts }),
+        ...(typeof result.mappings?.floor_labels !== 'undefined' && { floor_labels: result.mappings.floor_labels }),
+        ...(typeof result.mappings?.btn_labels !== 'undefined' && { btn_labels: result.mappings.btn_labels }),
+        ...(typeof result.mappings?.floor_btns_f !== 'undefined' && { floor_btns_f: result.mappings.floor_btns_f }),
+        ...(typeof result.mappings?.floor_btns_r !== 'undefined' && { floor_btns_r: result.mappings.floor_btns_r }),
+        ...(typeof result.mappings?.btn_opts !== 'undefined' && { btn_opts: result.mappings.btn_opts }),
+        ...(typeof result.mappings?.device_loc_sel !== 'undefined' && { device_loc_sel: result.mappings.device_loc_sel }),
+        ...(typeof result.mappings?.device_loc_opts !== 'undefined' && { device_loc_opts: result.mappings.device_loc_opts })
       },
       pxl_eth: {
         dct_dst: result.pxl_eth?.dct_dst || '',
         dct_dstg: result.pxl_eth?.dct_dstg || '',
         dct_src: result.pxl_eth?.dct_src || ''
       },
-      disability: {
-        timeout: result.disability?.timeout || '0' // Default to '0' if not provided
-      }
+      ...(typeof result.disability !== 'undefined' && {
+        disability: {
+          timeout: (result.disability.timeout != null ? result.disability.timeout : '0')
+        }
+      })
     };
 
     appSettings.set(transformedResult);
