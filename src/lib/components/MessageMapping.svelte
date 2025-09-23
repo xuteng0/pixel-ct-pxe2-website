@@ -31,8 +31,7 @@
 	let messageItems: MessageItem[] = [];
 	let messageOptions: string[] = [];
 
-	let alertMessage: string | null = null;
-	let alertType: 'success' | 'danger' | 'warning' | 'info' | undefined = undefined;
+	let alertRef: Alert | null = null;
 	let showMessageMapping: boolean = false;
 
 	// Assign messageOptions and messageItems once on mount
@@ -150,19 +149,13 @@
 		postAppSettings(updatedFields)
 			.then((success) => {
 				if (success) {
-					alertMessage = 'Message mapping updated successfully';
-					alertType = 'success';
-					// console.log('Settings updated successfully');
+					alertRef?.showMessage('Message mapping updated successfully', 'success');
 				} else {
-					alertMessage = 'Failed to update message mapping';
-					alertType = 'danger';
-					// console.error('Failed to update settings');
+					alertRef?.showMessage('Failed to update message mapping', 'danger');
 				}
 			})
 			.catch((error) => {
-				alertMessage = error.message || 'Failed to update message mapping';
-				alertType = 'danger';
-				// console.error('Error updating settings:', error);
+				alertRef?.showMessage(error.message || 'Failed to update message mapping', 'danger');
 			});
 	}
 </script>
@@ -174,7 +167,7 @@
 
 		<form on:submit|preventDefault={handleUpdate}>
 			<fieldset disabled={$isUpdating || $connectionStatus !== 'connected'}>
-				<div class="mb-4 {$isUpdating ? 'opacity-50' : ''}">
+				<div class=" {$isUpdating ? 'opacity-50' : ''}">
 					<div class="alert alert-info mb-3">
 						<ol class="mb-0">
 							<li>Select messages for each row from the dropdown menu</li>
@@ -224,16 +217,7 @@
 				</div>
 			</fieldset>
 		</form>
-		{#if alertMessage}
-			<Alert
-				type={alertType}
-				message={alertMessage}
-				dismissible={true}
-				autoDismiss={true}
-				dismissTimeout={5000}
-				on:dismiss={() => (alertMessage = null)}
-			/>
-		{/if}
+		<Alert bind:this={alertRef} />
 
 		<!-- <div class="card mt-3">
 			<div class="card-header">

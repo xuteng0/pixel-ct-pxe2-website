@@ -7,8 +7,7 @@
 
 	let demoModeOptions: string[] = [];
 	let selectedDemoMode: string = '';
-	let alertMessage: string | null = null;
-	let alertType: 'success' | 'danger' | 'warning' | 'info' | undefined = undefined;
+	let alertRef: Alert | null = null;
 	let showDemoMode: boolean = false;
 
 	onMount(async () => {
@@ -61,16 +60,13 @@
 		postAppSettings(updatedFields)
 			.then((success) => {
 				if (success) {
-					alertMessage = 'Demo mode updated successfully';
-					alertType = 'success';
+					alertRef?.showMessage('Demo mode updated successfully', 'success');
 				} else {
-					alertMessage = 'Failed to update demo mode';
-					alertType = 'danger';
+					alertRef?.showMessage('Failed to update demo mode', 'danger');
 				}
 			})
 			.catch((error) => {
-				alertMessage = error.message || 'Failed to update demo mode';
-				alertType = 'danger';
+				alertRef?.showMessage(error.message || 'Failed to update demo mode', 'danger');
 			});
 	}
 </script>
@@ -82,7 +78,7 @@
 
 			<form on:submit|preventDefault={handleUpdate}>
 				<fieldset disabled={$isUpdating || $connectionStatus !== 'connected'}>
-					<div class="mb-4 {$isUpdating ? 'opacity-50' : ''}">
+					<div class=" {$isUpdating ? 'opacity-50' : ''}">
 						<div class="alert alert-info mb-3">
 							<p class="mb-0">
 								Select the demo mode from the dropdown menu and click "Update" to save.
@@ -116,16 +112,7 @@
 				</fieldset>
 			</form>
 
-			{#if alertMessage}
-				<Alert
-					type={alertType}
-					message={alertMessage}
-					dismissible={true}
-					autoDismiss={true}
-					dismissTimeout={5000}
-					on:dismiss={() => (alertMessage = null)}
-				/>
-			{/if}
+			<Alert bind:this={alertRef} />
 		</div>
 	</section>
 {/if}

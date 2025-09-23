@@ -1,7 +1,7 @@
 // src/lib/api/rest_store.ts
 import { readable, writable } from 'svelte/store';
 import { api } from './rest_client';
-import { connectionStatus } from './connection';
+import { connectionStatus, checkConnection } from './connection';
 import type { AppSettings, ProductionSettings } from './rest_types';
 
 // Create writable stores for our data
@@ -282,6 +282,32 @@ export async function postProductionSettings(updatedFields?: Partial<ProductionS
 }
 
 /**
+ * Helper function to wait for device reboot and refresh settings
+ */
+async function waitForDeviceReboot(): Promise<void> {
+  const MAX_RETRIES = 30;
+  const RETRY_INTERVAL = 1000;
+
+  for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+    await new Promise(resolve => setTimeout(resolve, RETRY_INTERVAL));
+    console.log(`📡 Ping attempt ${attempt}/${MAX_RETRIES}...`);
+
+    try {
+      if (await checkConnection(true)) {
+        console.log('✅ Device is back online, fetching refreshed settings...');
+        await fetchAppSettings();
+        console.log('✅ App settings refreshed successfully after reset');
+        return;
+      }
+    } catch (error) {
+      // Device still rebooting, continue waiting
+    }
+  }
+
+  throw new Error('Device did not come back online within 30 seconds');
+}
+
+/**
  * Reset application settings to factory defaults
  */
 export async function resetAppSettings(): Promise<boolean> {
@@ -289,12 +315,8 @@ export async function resetAppSettings(): Promise<boolean> {
   return await safeApiCall(
     async () => {
       await api.resetAppSettings();
-      console.log('📡 App settings reset requested');
-
-      // Refresh settings after reset
-      const refreshedSettings = await fetchAppSettings();
-      prettyPrintJSON(refreshedSettings, 'Refreshed App Settings after reset');
-
+      console.log('📡 App settings reset requested, waiting for device reboot...');
+      await waitForDeviceReboot();
       return true;
     },
     'Failed to reset application settings',
@@ -425,4 +447,4 @@ export function printStoreVar<T>(store: { subscribe: (run: (value: T) => void) =
 }
 
 // Re-export connectionStatus from connection.ts
-export { connectionStatus } from './connection';
+export { connectionStatus, checkConnection } from './connection';

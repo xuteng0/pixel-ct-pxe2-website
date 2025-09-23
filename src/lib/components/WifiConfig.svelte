@@ -16,7 +16,7 @@
 	let isTerminatingWifi = false;
 
 	// Sync local state from store
-	function syncFromStore() {
+	export function syncFromStore() {
 		const settings = $appSettings;
 		if (settings) {
 			wifi_ip = settings?.network?.wifi_ip || '';

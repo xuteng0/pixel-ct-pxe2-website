@@ -1,16 +1,24 @@
 <!--  src/lib/components/NetworkConfig.svelte -->
 <script lang="ts">
-	import { connectionStatus, isUpdating, postAppSettings } from '$lib/api/rest_store';
+	import {
+		connectionStatus,
+		isUpdating,
+		postAppSettings,
+		appSettings,
+		fetchAllSettings
+	} from '$lib/api/rest_store';
 	import EthernetConfig from './EthernetConfig.svelte';
 	import WifiConfig from './WifiConfig.svelte';
-	import Alert from './Alert.svelte'; 
+	import Alert from './Alert.svelte';
 
 	let ethRef: InstanceType<typeof EthernetConfig> | null = null;
 	let wifiRef: InstanceType<typeof WifiConfig> | null = null;
+	let alertRef: InstanceType<typeof Alert> | null = null;
 
-	// Local state for alerts
-	let alertMessage: string | null = null;
-	let alertType: 'success' | 'danger' | 'warning' | 'info' | undefined = undefined;
+	// Local DHCP state for reactive UI updates
+	let dhcpEnabled: boolean = false;
+
+	// Local state for alerts (keeping for backward compatibility)
 
 	// Function to trigger updates in child components
 	async function handleUpdateSettings() {
@@ -22,13 +30,28 @@
 			wifiRef?.syncToStore();
 			await postAppSettings();
 
-			alertMessage = 'Network settings updated successfully';
-			alertType = 'success';
+			const successMessage = dhcpEnabled
+				? 'Network settings updated successfully. Please refresh to get the latest IP information from DHCP.'
+				: 'Network settings updated successfully';
+			alertRef?.showMessage(successMessage, 'success');
 			console.log('Network settings updated successfully');
 		} catch (err: any) {
 			console.error('Error updating settings:', err);
-			alertMessage = err.message || 'Failed to update network settings';
-			alertType = 'danger'; // Use 'danger' instead of 'error'
+			alertRef?.showMessage(err.message || 'Failed to update network settings', 'danger');
+		}
+	}
+
+	// Function to refresh network settings
+	async function refreshNetworkSettings() {
+		try {
+			await fetchAllSettings();
+			// Update child component UI with fresh data
+			ethRef?.syncFromStore();
+			wifiRef?.syncFromStore();
+			alertRef?.showMessage('Network settings refreshed successfully', 'success');
+		} catch (error: any) {
+			console.error('Error refreshing network settings:', error);
+			alertRef?.showMessage(error?.message || 'Failed to refresh network settings', 'danger');
 		}
 	}
 </script>
@@ -38,41 +61,37 @@
 		<h2 class="card-title">Network Settings</h2>
 
 		<form on:submit|preventDefault={handleUpdateSettings}>
-			<fieldset disabled={$isUpdating}>
-				<!-- Ethernet Settings Component -->
-				<EthernetConfig bind:this={ethRef} />
+			<fieldset disabled={$isUpdating || $connectionStatus !== 'connected'}>
+				<div class=" {$isUpdating ? 'opacity-50' : ''}">
+					<!-- Ethernet Settings Component -->
+					<EthernetConfig bind:this={ethRef} bind:dhcpEnabled />
 
-				<!-- WiFi Settings Component -->
-				<WifiConfig bind:this={wifiRef} />
+					<!-- WiFi Settings Component -->
+					<WifiConfig bind:this={wifiRef} />
+
+					<!-- Update and Refresh Buttons -->
+					<div class="d-grid gap-2 mt-4">
+						<button type="submit" class="btn btn-info button-effect">
+							{#if $isUpdating}
+								<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"
+								></span>
+								Updating...
+							{:else}
+								Update Network Settings
+							{/if}
+						</button>
+
+						{#if dhcpEnabled && $appSettings?.network?.eth_dhcp === 'true'}
+							<button class="btn btn-success button-effect" on:click={refreshNetworkSettings}>
+								Refresh DHCP IP Info
+							</button>
+						{/if}
+					</div>
+				</div>
 			</fieldset>
-
-			<!-- Update Button -->
-			<div class="d-grid gap-2">
-				<button
-					type="submit"
-					class="btn btn-info button-effect"
-					disabled={$isUpdating || $connectionStatus !== 'connected'}
-				>
-					{#if $isUpdating}
-						<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"
-						></span>
-						Updating...
-					{:else}
-						Update Network Settings
-					{/if}
-				</button>
-			</div>
 		</form>
-		{#if alertMessage}
-			<Alert
-				type={alertType}
-				message={alertMessage}
-				dismissible={true}
-				autoDismiss={true}
-				dismissTimeout={5000}
-				on:dismiss={() => (alertMessage = null)}
-			/>
-		{/if}
+
+		<Alert bind:this={alertRef} />
 	</div>
 </section>
 

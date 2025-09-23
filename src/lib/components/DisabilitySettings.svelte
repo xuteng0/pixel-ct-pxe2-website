@@ -6,8 +6,7 @@
 
 	let timeoutValueString: string = '';
 	let timeoutValue: number | null = null;
-	let alertMessage: string | null = null;
-	let alertType: 'success' | 'danger' | 'warning' | 'info' | undefined = undefined;
+	let alertRef: InstanceType<typeof Alert> | null = null;
 	let keepDoorsOpen: boolean = true;
 	let showDisabilitySettings: boolean = false;
 
@@ -57,8 +56,7 @@
 	 */
 	function handleUpdate(): void {
 		if (keepDoorsOpen && (timeoutValue === null || timeoutValue < 0)) {
-			alertMessage = 'Please enter a valid timeout value.';
-			alertType = 'warning';
+			alertRef?.showMessage('Please enter a valid timeout value.', 'warning');
 			return;
 		}
 
@@ -78,16 +76,13 @@
 		postAppSettings(updatedFields)
 			.then((success) => {
 				if (success) {
-					alertMessage = 'Timeout value updated successfully';
-					alertType = 'success';
+					alertRef?.showMessage('Timeout value updated successfully', 'success');
 				} else {
-					alertMessage = 'Failed to update timeout value';
-					alertType = 'danger';
+					alertRef?.showMessage('Failed to update timeout value', 'danger');
 				}
 			})
 			.catch((error) => {
-				alertMessage = error.message || 'Failed to update timeout value';
-				alertType = 'danger';
+				alertRef?.showMessage(error.message || 'Failed to update timeout value', 'danger');
 			});
 	}
 </script>
@@ -99,7 +94,7 @@
 
 			<form on:submit|preventDefault={handleUpdate}>
 				<fieldset disabled={$isUpdating || $connectionStatus !== 'connected'}>
-					<div class="mb-4 {$isUpdating ? 'opacity-50' : ''}">
+					<div class=" {$isUpdating ? 'opacity-50' : ''}">
 						<div id="keep-doors-open-description" class="alert alert-info mb-3">
 							<p class="mb-0">
 								Enable this option to keep the doors open during accessibility mode until a floor
@@ -158,16 +153,7 @@
 				</fieldset>
 			</form>
 
-			{#if alertMessage}
-				<Alert
-					type={alertType}
-					message={alertMessage}
-					dismissible={true}
-					autoDismiss={true}
-					dismissTimeout={5000}
-					on:dismiss={() => (alertMessage = null)}
-				/>
-			{/if}
+			<Alert bind:this={alertRef} />
 		</div>
 	</section>
 {/if}

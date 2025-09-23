@@ -17,8 +17,7 @@
 	let rearFloorButton: string[] = [];
 
 	// UI state
-	let alertMessage: string | null = null;
-	let alertType: 'success' | 'danger' | 'warning' | 'info' | undefined = undefined;
+	let alertRef: Alert | null = null;
 	let isTableExpanded: boolean = false; // tracking if the Floor Mapping table is expanded
 	let useFloorButtonLabels: boolean = true; // control visibility of front/rear floor buttons in the floor mapping table
 	let showToggleButton: boolean = true; // control visibility of the "Define Front / Rear Floors" toggle button
@@ -132,15 +131,12 @@
 			const result = await postAppSettings(updatedSettings);
 
 			if (result) {
-				alertType = 'success';
-				alertMessage = 'Floor settings updated successfully';
+				alertRef?.showMessage('Floor settings updated successfully', 'success');
 			} else {
-				alertType = 'danger';
-				alertMessage = 'Failed to update floor settings';
+				alertRef?.showMessage('Failed to update floor settings', 'danger');
 			}
 		} catch (err: any) {
-			alertType = 'danger';
-			alertMessage = err.message || 'Failed to update floor settings';
+			alertRef?.showMessage(err.message || 'Failed to update floor settings', 'danger');
 		}
 	}
 
@@ -151,8 +147,10 @@
 			const newFloorLabels = parseFloorNotation(floorInput);
 			if (newFloorLabels.length > 128) {
 				console.error(`Too many floor labels: ${newFloorLabels.length}. Maximum is 128.`);
-				alertType = 'danger';
-				alertMessage = `Too many floor labels: ${newFloorLabels.length}. Maximum is 128.`;
+				alertRef?.showMessage(
+					`Too many floor labels: ${newFloorLabels.length}. Maximum is 128.`,
+					'danger'
+				);
 				return;
 			}
 			floorLabels = [...newFloorLabels];
@@ -185,15 +183,13 @@
 			console.info(
 				`Generated ${floorLabels.length} floor labels, ${frontFloorButton.length} front buttons, and ${rearFloorButton.length} rear buttons`
 			);
-			alertType = 'success';
-			alertMessage = 'Labels generated successfully';
+			alertRef?.showMessage('Labels generated successfully', 'success');
 
 			// Expand the accordion to show the generated labels
 			isTableExpanded = true;
 		} catch (error: any) {
 			console.error('Error parsing floor notation:', error);
-			alertType = 'danger';
-			alertMessage = error.message || 'Error generating labels';
+			alertRef?.showMessage(error.message || 'Error generating labels', 'danger');
 		}
 	}
 
@@ -204,8 +200,10 @@
 
 		if (newLabels.length > 128) {
 			console.error(`Too many ${type} floor buttons: ${newLabels.length}. Maximum is 128.`);
-			alertType = 'danger';
-			alertMessage = `Too many ${type} floor buttons: ${newLabels.length}. Maximum is 128.`;
+			alertRef?.showMessage(
+				`Too many ${type} floor buttons: ${newLabels.length}. Maximum is 128.`,
+				'danger'
+			);
 			throw new Error(`Too many ${type} floor buttons`);
 		}
 
@@ -289,7 +287,7 @@
 
 			<form on:submit|preventDefault={sendFloorMapping}>
 				<fieldset disabled={$isUpdating}>
-					<div class="mb-4 {$isUpdating ? 'opacity-50' : ''}">
+					<div class=" {$isUpdating ? 'opacity-50' : ''}">
 						<!-- Instructions -->
 						<div class="alert alert-info mb-3">
 							<h6 class="mb-2 fw-bold">How to Enter Floor Labels:</h6>
@@ -666,15 +664,7 @@
 			</form>
 
 			<!-- Alert Messages -->
-			{#if alertMessage}
-				<Alert
-					type={alertType}
-					message={alertMessage}
-					autoDismiss={true}
-					dismissTimeout={3000}
-					on:close={() => (alertMessage = null)}
-				/>
-			{/if}
+			<Alert bind:this={alertRef} />
 		</div>
 	</section>
 {/if}

@@ -19,8 +19,7 @@
 	let currentFileSize = 0;
 	let currentFileUploaded = 0;
 	let currentFileName = '';
-	let alertMessage: string | null = null;
-	let alertType: 'success' | 'danger' | 'warning' | 'info' | undefined = undefined;
+	let alertRef: Alert | null = null;
 	$: uploadProgress = (() => {
 		if (totalBytes > 0) {
 			return Math.round((uploadedBytes / totalBytes) * 100);
@@ -39,8 +38,7 @@
 			logMessage('ZIP module loaded');
 		} catch (error: any) {
 			logMessage('Error loading ZIP module: ' + error.message);
-			alertMessage = 'Failed to load ZIP module';
-			alertType = 'danger';
+			alertRef?.showMessage('Failed to load ZIP module', 'danger');
 		}
 	});
 
@@ -59,20 +57,17 @@
 	async function handleOtaUpdate(event: Event) {
 		event.preventDefault();
 		if (!firmwareFile || firmwareFile.length === 0) {
-			alertMessage = 'Please select a firmware file.';
-			alertType = 'danger';
+			alertRef?.showMessage('Please select a firmware file.', 'danger');
 			return;
 		}
 		if (!modulesLoaded || !JSZip) {
-			alertMessage = 'Required modules are not loaded. Please refresh the page and try again.';
-			alertType = 'danger';
+			alertRef?.showMessage('Required modules are not loaded. Please refresh the page and try again.', 'danger');
 			return;
 		}
 		const file = firmwareFile[0];
 		const fileExt = file.name.split('.').pop()?.toLowerCase();
 		if (fileExt !== 'zip') {
-			alertMessage = 'Please select a valid .zip firmware package.';
-			alertType = 'danger';
+			alertRef?.showMessage('Please select a valid .zip firmware package.', 'danger');
 			return;
 		}
 
@@ -141,8 +136,7 @@
 			await signalWebsiteUpdateComplete();
 			await uploadFirmwareBinary(firmwareBinary);
 			logMessage('Firmware package uploaded successfully. Device is updating...');
-			alertMessage = 'Firmware package uploaded successfully. Device will reboot shortly.';
-			alertType = 'success';
+			alertRef?.showMessage('Firmware package uploaded successfully. Device will reboot shortly.', 'success');
 			logMessage('Waiting for device to reboot...');
 			const rebootSuccess = await rebootDevice();
 			if (rebootSuccess) {
@@ -150,24 +144,19 @@
 					logMessage(`Reconnection attempt ${attempt}/${max}...`);
 				});
 				if (reconnected) {
-					alertMessage = 'Firmware update completed successfully!';
-					alertType = 'success';
+					alertRef?.showMessage('Firmware update completed successfully!', 'success');
 					logMessage('Device reconnected successfully after firmware update.');
 				} else {
-					alertMessage =
-						'Failed to reconnect after firmware update. The device may still be updating. Please refresh the page in a few minutes.';
-					alertType = 'danger';
+					alertRef?.showMessage('Failed to reconnect after firmware update. The device may still be updating. Please refresh the page in a few minutes.', 'danger');
 					logMessage('Failed to reconnect after maximum attempts.');
 				}
 			} else {
-				alertMessage = 'Device reboot failed. Please try again.';
-				alertType = 'danger';
+				alertRef?.showMessage('Device reboot failed. Please try again.', 'danger');
 				logMessage('Device reboot failed.');
 			}
 		} catch (err: any) {
 			logMessage(`Error: ${err.message}`);
-			alertMessage = err.message;
-			alertType = 'danger';
+			alertRef?.showMessage(err.message, 'danger');
 		}
 		isUploading = false;
 
@@ -366,16 +355,7 @@
 		</form>
 
 		<!-- Alert section -->
-		{#if alertMessage}
-			<br />
-			<Alert
-				type={alertType}
-				message={alertMessage}
-				autoDismiss={true}
-				dismissTimeout={3000}
-				on:close={() => (alertMessage = null)}
-			/>
-		{/if}
+		<Alert bind:this={alertRef} />
 
 		<!-- Progress bar (shown during upload) -->
 		{#if isUploading}

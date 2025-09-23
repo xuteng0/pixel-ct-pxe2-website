@@ -24,8 +24,7 @@
 	let ptc = '';
 	let sha = '';
 	let waitingForReboot = false;
-	let successMessage = '';
-	let errorMessage = '';
+	let alertRef: Alert | null = null;
 
 	onMount(async () => {
 		// Wait until appSettings and productionSettings are available
@@ -59,9 +58,10 @@
 			fv = $productionSettings?.fv || '';
 			ptc = $appSettings?.ptc_sel?.input?.[0] || '';
 			sha = $productionSettings?.sha || '';
+			alertRef?.showMessage('Device information refreshed successfully', 'success');
 		} catch (error: any) {
 			console.error('Error refreshing device info:', error); // Debug error
-			errorMessage = error?.message || 'Failed to refresh device information';
+			alertRef?.showMessage(error?.message || 'Failed to refresh device information', 'danger');
 		}
 	}
 
@@ -75,12 +75,12 @@
 				wifi_mac
 			});
 			if (success) {
-				successMessage = 'Settings saved successfully';
+				alertRef?.showMessage('Settings saved successfully', 'success');
 			} else {
 				throw new Error('Failed to save settings');
 			}
 		} catch (error: any) {
-			errorMessage = error?.message || 'Failed to save settings';
+			alertRef?.showMessage(error?.message || 'Failed to save settings', 'danger');
 		}
 	}
 
@@ -89,7 +89,7 @@
 		try {
 			const success = await resetProductionSettings();
 			if (success) {
-				successMessage = 'Production settings reset successfully';
+				alertRef?.showMessage('Production settings reset successfully', 'success');
 				// Refresh local state with reset values
 				sn = $productionSettings?.sn || '';
 				eth_mac = $productionSettings?.eth_mac || '';
@@ -100,7 +100,7 @@
 				throw new Error('Failed to reset production settings');
 			}
 		} catch (error: any) {
-			errorMessage = error?.message || 'Failed to reset production settings';
+			alertRef?.showMessage(error?.message || 'Failed to reset production settings', 'danger');
 		}
 	}
 
@@ -110,12 +110,12 @@
 			waitingForReboot = true;
 			const success = await rebootDevice();
 			if (success) {
-				successMessage = 'Device rebooted successfully';
+				alertRef?.showMessage('Device rebooted successfully', 'success');
 			} else {
 				throw new Error('Failed to reboot device');
 			}
 		} catch (error: any) {
-			errorMessage = error?.message || 'Failed to reboot device';
+			alertRef?.showMessage(error?.message || 'Failed to reboot device', 'danger');
 		} finally {
 			waitingForReboot = false;
 		}
@@ -126,22 +126,7 @@
 	<div class="card-body">
 		<h2 class="card-title">Device Information</h2>
 
-		{#if successMessage}
-			<Alert
-				type="success"
-				dismissible
-				message={successMessage}
-				on:close={() => (successMessage = '')}
-			/>
-		{/if}
-		{#if errorMessage}
-			<Alert
-				type="danger"
-				dismissible
-				message={errorMessage}
-				on:close={() => (errorMessage = '')}
-			/>
-		{/if}
+		<Alert bind:this={alertRef} />
 
 		<table class="table">
 			<tbody>

@@ -5,8 +5,7 @@ import type { AppSettings } from '$lib/api/rest_types';
 import Alert from '$lib/components/Alert.svelte';
 
 let ioFuncValues: string[] = [];
-let alertMessage: string | null = null;
-let alertType: 'success' | 'danger' | 'warning' | 'info' | undefined = undefined;
+let alertRef: Alert | null = null;
 let showIOSettings: boolean = false;
 
 onMount(async () => {
@@ -50,16 +49,13 @@ function handleUpdate(): void {
     postAppSettings(updatedFields)
         .then((success) => {
             if (success) {
-                alertMessage = 'IO Settings updated successfully';
-                alertType = 'success';
+                alertRef?.showMessage('IO Settings updated successfully', 'success');
             } else {
-                alertMessage = 'Failed to update IO Settings';
-                alertType = 'danger';
+                alertRef?.showMessage('Failed to update IO Settings', 'danger');
             }
         })
         .catch((error) => {
-            alertMessage = error.message || 'Failed to update IO Settings';
-            alertType = 'danger';
+            alertRef?.showMessage(error.message || 'Failed to update IO Settings', 'danger');
         });
 }
 </script>
@@ -85,16 +81,7 @@ function handleUpdate(): void {
                 {/each}
             </div>
         </form>
-        {#if alertMessage}
-            <Alert
-                type={alertType}
-                message={alertMessage}
-                dismissible={true}
-                autoDismiss={true}
-                dismissTimeout={5000}
-                on:dismiss={() => (alertMessage = null)}
-            />
-        {/if}
+        <Alert bind:this={alertRef} />
     </div>
 </section>
 {/if}

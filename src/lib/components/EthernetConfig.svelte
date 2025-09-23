@@ -11,10 +11,10 @@
 	let eth_multicast_ip: string = '';
 	let eth_multicast_port: string = ''; // Default multicast port
 	let eth_multicast_group: string = '';
-	let eth_dhcp_bool: boolean = false;
+	export let dhcpEnabled: boolean = false;
 	let eth_mac: string = '';
 
-	function syncFromStore() {
+	export function syncFromStore() {
 		const settings = $appSettings;
 		if (settings) {
 			eth_ip = settings?.network?.eth_ip || '';
@@ -24,7 +24,7 @@
 			eth_multicast_port = settings?.network?.eth_multicast_port || '10000'; // Default multicast port
 			eth_multicast_group = settings.pxl_eth.dct_dstg || '';
 			let eth_dhcp_str = settings?.network?.eth_dhcp;
-			eth_dhcp_bool = eth_dhcp_str === 'true';
+			dhcpEnabled = eth_dhcp_str === 'true';
 		}
 		eth_mac = $productionSettings?.eth_mac || '';
 	}
@@ -42,7 +42,7 @@
 				eth_netmask,
 				eth_multicast_ip,
 				eth_multicast_port,
-				eth_dhcp: eth_dhcp_bool ? 'true' : 'false'
+				eth_dhcp: dhcpEnabled ? 'true' : 'false'
 			},
 			pxl_eth: {
 				...currentSettings.pxl_eth,
@@ -74,6 +74,28 @@
 	<h3 class="h5 border-bottom pb-2">Ethernet Settings</h3>
 
 	<div class="row g-3">
+		<!-- <div class="col-md-4">
+			<label for="ethMac" class="form-label">MAC Address</label>
+			<input type="text" class="form-control" id="ethMac" bind:value={eth_mac} disabled />
+		</div> -->
+
+		<div class="row g-3 mt-3 align-items-end">
+			<div class="col-md-4">
+				<label for="dhcpEnabled" class="form-label">Enable DHCP</label>
+				<div class="form-check form-switch m-0">
+					<input
+						class="form-check-input large-switch"
+						type="checkbox"
+						role="switch"
+						id="dhcpEnabled"
+						bind:checked={dhcpEnabled}
+					/>
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<div class="row g-3 mt-3">
 		<div class="col-md-4">
 			<label for="ethIp" class="form-label">IP Address</label>
 			<input
@@ -81,7 +103,7 @@
 				class="form-control"
 				id="ethIp"
 				bind:value={eth_ip}
-				disabled={eth_dhcp_bool}
+				disabled={dhcpEnabled}
 				on:input={() => logFieldChange('Ethernet IP', eth_ip)}
 			/>
 		</div>
@@ -93,7 +115,7 @@
 				class="form-control"
 				id="ethNetmask"
 				bind:value={eth_netmask}
-				disabled={eth_dhcp_bool}
+				disabled={dhcpEnabled}
 				on:input={() => logFieldChange('Ethernet Netmask', eth_netmask)}
 			/>
 		</div>
@@ -105,7 +127,7 @@
 				class="form-control"
 				id="ethGateway"
 				bind:value={eth_gateway}
-				disabled={eth_dhcp_bool}
+				disabled={dhcpEnabled}
 				on:input={() => logFieldChange('Ethernet Gateway', eth_gateway)}
 			/>
 		</div>
@@ -150,24 +172,41 @@
 			/>
 		</div>
 	</div>
-
-	<!-- <div class="row g-3 mt-3">
-		<div class="col-md-4">
-			<label for="ethMac" class="form-label">MAC Address</label>
-			<input type="text" class="form-control" id="ethMac" bind:value={macAddress} disabled />
-		</div>
-
-		<div class="col-md-4">
-			<div class="form-check mt-4">
-				<input
-					type="checkbox"
-					class="form-check-input"
-					id="dhcpEnabled"
-					bind:checked={eth_dhcp_bool}
-					disabled={updating}
-				/>
-				<label class="form-check-label" for="dhcpEnabled">Enable DHCP</label>
-			</div>
-		</div>
-	</div> -->
 </div>
+
+<style>
+	/* Increase toggle switch size */
+
+	/* .large-switch {
+		width: 3.5em;
+		height: 1.75em;
+	} */
+
+	.form-switch .form-check-input {
+		width: 3.5em;
+		height: 1.75em;
+		margin-top: 0;
+		background-color: #d1d3e2;
+		outline: none;
+	}
+
+	.form-check-input[type='checkbox'] {
+		cursor: pointer;
+	}
+
+	.form-switch .form-check-input:checked {
+		background-color: #00bfb3;
+		border-color: #00a59a;
+	}
+
+	/* Remove focus outline and shadow */
+	.form-switch .form-check-input:focus {
+		box-shadow: none;
+		outline: none;
+		border-color: rgba(0, 0, 0, 0.25);
+	}
+
+	.form-switch .form-check-input:checked:focus {
+		border-color: #00a59a;
+	}
+</style>
